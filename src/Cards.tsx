@@ -8,15 +8,14 @@ function Card({ c }: { c: string }) {
   const face = rank(c[0]),
     suit = glyph[c[1]]
   const corner = (
-    <span>
-      {face}
-      <i>{suit}</i>
+    <span data-print={face}>
+      <i data-print={suit} />
     </span>
   )
   return (
-    <div className={'card suit-' + c[1]} aria-hidden="true">
+    <div className={'card suit-' + c[1]} role="img" aria-label={label(c)}>
       {corner}
-      <b>{suit}</b>
+      <b data-print={suit} />
       {corner}
     </div>
   )

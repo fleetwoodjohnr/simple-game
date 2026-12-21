@@ -94,7 +94,7 @@ function App() {
               <button
                 className="user row"
                 onClick={() => show({ kind: 'player' })}
-                aria-label="Change player name"
+                aria-label={name + ' · Change player name'}
               >
                 <span className="avatar">
                   <UserRound size={19} />
@@ -135,7 +135,7 @@ function App() {
                 save ? show({ kind: 'replace', meta: g }) : send({ t: 'open', id: g.id, name })
               return (
                 <article className="tile panel" key={g.id}>
-                  <button className="cover" tabIndex={-1} aria-label={'Set up ' + g.name} onClick={play}>
+                  <button className="cover" tabIndex={-1} aria-hidden="true" onClick={play}>
                     <Art id={g.id} />
                   </button>
                   <div className="caption">

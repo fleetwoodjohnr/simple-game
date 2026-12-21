@@ -569,3 +569,10 @@
     font-size: 11px;
   }
 }
+
+.card [data-print]::before {
+  content: attr(data-print);
+}
+.lot.here small {
+  color: var(--ink);
+}

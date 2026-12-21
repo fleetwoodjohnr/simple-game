@@ -21,7 +21,9 @@ try {
   await button('Start game').click()
   await page.locator('.hand button').first().waitFor()
   assert.equal(await page.locator('.hand button').count(), 13)
-  const savedHand = await page.locator('.hand button').allTextContents()
+  const readHand = async (p) =>
+    Promise.all((await p.locator('.hand button').all()).map((b) => b.getAttribute('aria-label')))
+  const savedHand = await readHand(page)
   await app.close()
   app = await launch()
   const next = await app.firstWindow()
@@ -29,7 +31,7 @@ try {
   await button('Resume', next).click()
   await button('Resume game', next).click()
   await next.locator('.hand button').first().waitFor()
-  assert.deepEqual(await next.locator('.hand button').allTextContents(), savedHand)
+  assert.deepEqual(await readHand(next), savedHand)
   console.log('Desktop launch, shutdown and matching restored hand passed')
 } finally {
   await app?.close()

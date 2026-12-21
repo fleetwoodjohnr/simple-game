@@ -62,7 +62,7 @@ try {
   await hit('Play Spite & Malice')
   const guest = await ctx.newPage()
   await guest.goto(server.url)
-  await hit('Change player name', guest)
+  await hit('Player 1 · Change player name', guest)
   await guest.getByRole('textbox', { name: 'Player name' }).fill('Lina')
   await hit('Save name', guest)
   await hit('Join table', guest)
