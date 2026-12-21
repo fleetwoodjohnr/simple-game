@@ -34,7 +34,8 @@ jobs:
           npm run odds
           git diff --exit-code -- docs/odds.md docs/dice-counts.csv docs/turn-counts.csv server/visits.json
           npm run balance
-          xvfb-run -a npm run test:feed
+          # The hosted runner restricts user namespaces. This windowless fixture only uses loopback.
+          xvfb-run -a npx electron --no-sandbox tests/feed.cjs
           npm run simulate
           npm run e2e
       - name: Package desktop builds

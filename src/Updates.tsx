@@ -62,7 +62,11 @@ export function UpdateSettings() {
               type="checkbox"
               checked={s.enabled}
               disabled={busy || s.state === 'development'}
-              onChange={(e) => void api.setEnabled(e.target.checked).then(set)}
+              onChange={(e) => {
+                const enabled = e.target.checked
+                set({ ...s, enabled })
+                void api.setEnabled(enabled).then(set)
+              }}
             />
             Automatic updates
           </label>
