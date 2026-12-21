@@ -19,9 +19,12 @@ import {
 import { Art } from './Art'
 import { useTable, sound } from './net'
 import { Modal, Invite, Rules, RulesButton, Replacements } from './Common'
+import { UpdateSettings } from './Updates'
 import { Lobby } from './Lobby'
 import { Hearts, Spite } from './Cards'
 import { Harbor } from './Harbor'
+import { LegacyHarbor } from './LegacyHarbor'
+import type { PortProps, GameProps } from './types'
 import type { Send, State, Meta } from './types'
 import './style.css'
 import './games.css'
@@ -67,6 +70,7 @@ function App() {
             Simple Games
           </div>
           <nav className="row">
+            {home && window.updates && <UpdateSettings />}
             {playing && (
               <>
                 <button aria-label="Game rules" className="icon" onClick={help}>
@@ -212,8 +216,10 @@ function App() {
             <Hearts s={s} act={turn} />
           ) : s.id === 'spite' ? (
             <Spite s={s} act={turn} />
+          ) : s.pub.edition === 2 ? (
+            <Harbor s={s as PortProps['s']} act={turn} />
           ) : (
-            <Harbor s={s} act={turn} />
+            <LegacyHarbor s={s as GameProps<'harbor'>['s']} act={turn} />
           )}
         </main>
       )}
@@ -242,7 +248,7 @@ function App() {
       )}
       {popup?.kind === 'rules' && (
         <Modal title={popup.meta.name} close={close}>
-          <Rules id={popup.meta.id} />
+          <Rules id={popup.meta.id} classic={s?.classic} />
         </Modal>
       )}
       {popup?.kind === 'invite' && (

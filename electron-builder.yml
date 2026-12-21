@@ -5,7 +5,13 @@ icon: resources/icon.png
 directories:
   output: release
   buildResources: resources
+publish:
+  provider: github
+  owner: fleetwoodjohnr
+  repo: simple-game
 files:
+  - updates.js
+  - preload.cjs
   - dist/**
   - desktop.js
   - server/**

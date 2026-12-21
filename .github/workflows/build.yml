@@ -31,10 +31,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb rpm
           npx playwright install --with-deps --only-shell chromium
+          npm run odds
+          git diff --exit-code -- docs/odds.md docs/dice-counts.csv docs/turn-counts.csv server/visits.json
+          npm run balance
+          xvfb-run -a npm run test:feed
           npm run simulate
           npm run e2e
       - name: Package desktop builds
         run: npx electron-builder --publish never
+      - name: Verify update manifests and installer hashes
+        run: node scripts/check-feed.js ${{ runner.os }}
       - name: Test installed application files
         shell: bash
         run: |
@@ -54,3 +60,5 @@ jobs:
             release/*.deb
             release/*.dmg
             release/*.exe
+            release/*.blockmap
+            release/latest*.yml

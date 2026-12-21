@@ -61,6 +61,7 @@ export function createLobby(dir, { pace = 700 } = {}) {
       id,
       options,
       resume: !!resume,
+      classic: id === 'harbor' && (resume || game?.state)?.lots?.length === 24,
       host: token === host,
       hostOnline: connected(host),
       seats: seats.map(({ owner, ...seat }) => ({
@@ -83,6 +84,15 @@ export function createLobby(dir, { pace = 700 } = {}) {
     }
   }
   function broadcast() {
+    if (room?.id === 'harbor' && room.phase === 'lobby') {
+      const used = new Set(room.seats.map((s) => s.token))
+      for (const seat of room.seats) {
+        if (seat.token == null) {
+          seat.token = [0, 1, 2, 3, 4, 5].find((i) => !used.has(i))
+          used.add(seat.token)
+        }
+      }
+    }
     for (const [token, ws] of clients) send(ws, snapshot(token))
   }
   function stop() {
@@ -218,6 +228,7 @@ export function createLobby(dir, { pace = 700 } = {}) {
       const open = seats.findIndex((s) => s.kind === 'guest' && !connected(s.owner))
       const bot = seats.findLastIndex((s) => s.kind === 'cpu')
       if (open >= 0) {
+        seat.token = seats[open].token
         if (room.resume) seat.name = seats[open].name
         seats[open] = seat
       } else if (room.resume) return error('No guest seats reserved for this save.')
@@ -229,6 +240,22 @@ export function createLobby(dir, { pace = 700 } = {}) {
     }
     const i = m.i,
       seat = isIndex(i) ? seats[i] : null
+    if (
+      m.t === 'token' &&
+      phase === 'lobby' &&
+      id === 'harbor' &&
+      !room.resume &&
+      seat &&
+      isIndex(m.value)
+    ) {
+      if (seat.owner !== token && !(host && seat.kind === 'cpu')) return invalid()
+      const other = seats.find((x) => x.token === m.value)
+      if (other && other.owner !== token && other.kind !== 'cpu') return error('That boat is taken.')
+      if (other) other.token = seat.token
+      seat.token = m.value
+      broadcast()
+      return
+    }
     if (m.t === 'leave' && phase === 'lobby' && !host && owned(token).length) {
       const j = owned(token)[0]
       if (room.resume) seats[j].owner = null
@@ -262,7 +289,9 @@ export function createLobby(dir, { pace = 700 } = {}) {
       else if (m.t === 'add' && seats.length < meta.maxPlayers) {
         seats.push(m.local ? makeSeat('local', unique('Player ' + (seats.length + 1)), token) : cpu())
       } else if (m.t === 'toggle' && seat && i > 0 && seat.kind !== 'guest') {
+        const boat = seat.token
         seats[i] = seat.kind === 'cpu' ? makeSeat('local', unique('Player ' + (i + 1)), token) : cpu()
+        seats[i].token = boat
       } else if (m.t === 'rename' && seat?.kind === 'local' && clean(m.name))
         seat.name = unique(clean(m.name), i)
       else if (

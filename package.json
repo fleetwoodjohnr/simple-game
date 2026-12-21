@@ -2,7 +2,7 @@
   "name": "simple-games",
   "productName": "Simple Games",
   "description": "Classic card and board games for one computer, with friends or CPUs.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "private": true,
   "author": "Simple Games contributors",
@@ -16,13 +16,17 @@
     "start": "npm run build && electron .",
     "dev": "npm run build && node server/cli.js",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test tests/rules.test.js tests/lobby.test.js",
+    "test": "node --test tests/rules.test.js tests/lobby.test.js tests/harbor.test.js tests/updates.test.js",
     "e2e": "node tests/e2e.js",
     "dist": "npm run build && electron-builder --publish never",
     "simulate": "node scripts/simulate.js",
-    "test:desktop": "node tests/desktop.js"
+    "test:desktop": "node tests/desktop.js",
+    "odds": "node scripts/odds.js",
+    "balance": "node scripts/balance.js",
+    "test:feed": "electron tests/feed.cjs"
   },
   "dependencies": {
+    "electron-updater": "6.8.10",
     "ws": "^8.18.0"
   },
   "devDependencies": {
@@ -34,6 +38,7 @@
     "@types/react-dom": "19.3.0",
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
+    "js-yaml": "4.3.3",
     "lucide-react": "1.91.0",
     "prettier": "3.10.3",
     "react": "19.3.1",

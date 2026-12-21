@@ -1,3 +1,21 @@
+# Simple Games 0.2.0
+
+Harbor Exchange has a new, original 40-space board. Choose a boat, roll two dice and build up six waterfront districts. Visit the ferries, utilities and markets, or bid at auction. Trade sites, cash and release passes with other captains.
+
+- Harbor Fortune and Community Fund add 32 cards. Taxes, fines and repair bills fill the pot. Collect it at Free Anchorage.
+- Roll doubles for another move. Three doubles in a row send you to Port Jail. Pay a bond, use a pass or try for doubles to leave.
+- Build evenly up to a tower, mortgage open sites and budget $6 per site for crew wages each turn.
+- Continue a saved 0.1.0 match on its original board. A new match or rematch uses the expanded board.
+- Use the gear in the library to check for stable releases or turn off automatic checks.
+
+## Installing and updating
+
+If you have 0.1.0, install 0.2.0 manually once. Choose the Windows x64 setup program, Linux x86-64 AppImage, DEB or RPM, or the Mac DMG for Apple silicon (arm64) or Intel (x64).
+
+Windows and Linux check GitHub daily and download future stable releases in the background. Quit normally to install a downloaded update. Your operating system may ask for permission. macOS checks for new versions and opens the download page for manual installation.
+
+The installers have no publisher certificate or Apple notarization. SHA256SUMS.txt lists the checksums for installers, block maps and update manifests. Players only need the installer for their system.
+
 # Simple Games 0.1.0
 
 First desktop release with Hearts, Spite & Malice and Harbor Exchange.

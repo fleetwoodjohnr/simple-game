@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as hearts from '../server/cards/hearts.js'
 import * as spite from '../server/cards/spite.js'
-import * as harbor from '../server/harbor.js'
-import { rent } from '../server/board.js'
+import * as harbor from '../server/legacy/harbor.js'
+import { rent } from '../server/legacy/board.js'
 
 const table = (size = 2) => ({
   seats: Array.from({ length: size }, (_, i) => ({ name: 'P' + i })),

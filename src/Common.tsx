@@ -68,6 +68,32 @@ const rules = {
   ],
   harbor: [
     [
+      'Chart your course',
+      'Start with $900. Earn $90 on each forward crossing of Home Port and $40 at markets. Roll two dice. Doubles grant another roll after management. Three consecutive doubles send you to Port Jail. The last solvent captain wins.'
+    ],
+    [
+      'Port Jail',
+      'Visit freely on a normal landing. Patrol and certain cards detain you. Use a pass, pay $50, or attempt doubles. A third failed attempt costs $50 and you sail the rolled distance. Release doubles give no extra roll.'
+    ],
+    [
+      'The pot',
+      'Harbor Fortune and Community Fund cards can move your boat or change your cash. Taxes, card fines and repairs go into the pot. Land at Free Anchorage to collect it all.'
+    ],
+    [
+      'Buy and collect',
+      'Buy unclaimed sites or auction them, starting at half price with $10 bid increments. Passing withdraws you. Rent starts at one fifth of list price and doubles for an unmortgaged district. Ferries earn $35 per active line you own. Utilities earn 5× the dice total, or 12× with both.'
+    ],
+    [
+      'Develop and trade',
+      'Build evenly across an entire district, up to four levels and a premium tower. Sell levels evenly for half cost. Once per turn you may exchange cash, passes and multiple sites. Clear all buildings from a district before trading or mortgaging its sites.'
+    ],
+    [
+      'Finances',
+      'Crew wages cost $6 per owned site per turn. Mortgages raise half the price, suspend rent and cost 55% of list to redeem. Mortgages follow the deed. If sales and mortgages cannot cover a bill, pay what you can and return all sites to the port.'
+    ]
+  ],
+  classic: [
+    [
       'Stay solvent',
       'Start with $500. Roll one die to sail clockwise. Each of the six landmarks pays $60. The last player still in business wins.'
     ],
@@ -89,10 +115,10 @@ const rules = {
     ]
   ]
 }
-export function Rules({ id }: { id: Id }) {
+export function Rules({ id, classic }: { id: Id; classic?: boolean }) {
   return (
     <div className="rules">
-      {rules[id].map(([title, text]) => (
+      {rules[id === 'harbor' && classic ? 'classic' : id].map(([title, text]) => (
         <section key={title}>
           <h3>{title}</h3>
           <p>{text}</p>

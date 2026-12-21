@@ -1,4 +1,5 @@
 import { ArrowLeft, Bot, Monitor, Play, Plus, UserRound, UserPlus, X } from 'lucide-react'
+import { tokens, START_CASH } from '../server/board.js'
 import { Art } from './Art'
 import type { Meta, Send, State } from './types'
 import { Invite, Replacements, RulesButton } from './Common'
@@ -58,7 +59,12 @@ export function Lobby({
                 </select>
               </label>
             ))}
-            {s.id === 'harbor' && <p>Last player standing · $500 per player</p>}
+            {s.id === 'harbor' && (
+              <p>
+                {s.classic ? 'Classic · 24 spaces' : '40 spaces · $' + START_CASH + ' per player'} · Last
+                player standing
+              </p>
+            )}
             {s.host && (
               <details>
                 <summary>Invite another window</summary>
@@ -143,6 +149,38 @@ export function Lobby({
               )}
             </div>
           ))}
+          {s.id === 'harbor' && !s.classic && (
+            <details className="boats">
+              <summary>Choose boats</summary>
+              {s.seats.map((seat, i) => (
+                <label key={i} className="row spread">
+                  {seat.name}
+                  <select
+                    disabled={s.resume || !(seat.mine || (s.host && seat.kind === 'cpu'))}
+                    aria-label={seat.name + ' boat'}
+                    value={seat.token}
+                    onChange={(e) => send({ t: 'token', i, value: Number(e.target.value) })}
+                  >
+                    {tokens.map((token, index) => (
+                      <option
+                        key={token}
+                        value={index}
+                        disabled={s.seats.some(
+                          (other) =>
+                            other !== seat &&
+                            !other.mine &&
+                            other.kind !== 'cpu' &&
+                            other.token === index
+                        )}
+                      >
+                        {token}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </details>
+          )}
           <Replacements s={s} send={send} />
           {canEdit && !full && (
             <div className="row add">

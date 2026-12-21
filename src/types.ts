@@ -10,6 +10,7 @@ export type Seat = {
   name: string
   kind: 'cpu' | 'guest' | 'local'
   level: string
+  token: number
   mine: boolean
   online: boolean
 }
@@ -21,6 +22,7 @@ type Session = {
   revision: number
   host: boolean
   hostOnline: boolean
+  classic: boolean
   resume: boolean
   options: Record<string, number>
   seats: Seat[]
@@ -70,6 +72,7 @@ type Spite = {
   }
 }
 export type PortState = {
+  edition?: undefined
   round: number
   turn: number
   die: number
@@ -83,6 +86,39 @@ export type PortState = {
   debt?: { amount: number; to: number }
 }
 type Harbor = { id: 'harbor'; pub: PortState; priv?: { upgrades: number[] } }
-export type State = Session & (Hearts | Spite | Harbor)
-export type GameProps<I extends Id> = { s: Extract<State, { id: I }>; act: Send }
+export type Offer = {
+  to: number
+  give: number[]
+  want: number[]
+  givePass?: string
+  wantPass?: string
+  cash: number
+}
+export type Estate = {
+  mortgage: number[]
+  redeem: number[]
+  upgrade: number[]
+  demolish: number[]
+  transfer: number[]
+}
+export type Voyage = Omit<PortState, 'edition' | 'players' | 'die' | 'debt' | 'trade' | 'lots'> & {
+  edition: 2
+  dice: [number, number]
+  doubles: number
+  rollId: number
+  pot: number
+  players: { cash: number; out: boolean; pos: number; passes: string[]; token: number; jail: number }[]
+  lots: { owner: number; level: number; mortgaged: boolean }[]
+  debt?: { amount: number; reason: string; to: string | number }
+  trade?: Offer
+  motion: { id: number; seat: number; start: number; steps: number }
+  event?: { key: string; title: string; description: string; action: string }
+  winPot?: { id: number; seat: number; amount: number }
+}
+export type PortProps = { s: Session & { id: 'harbor'; pub: Voyage; priv?: Estate }; act: Send }
+export type State = Session & (Hearts | Spite | Harbor | PortProps['s'])
+export type GameProps<I extends Id> = {
+  s: Extract<Session & (Hearts | Spite | Harbor), { id: I }>
+  act: Send
+}
 export type Send = (m: { t: string; [k: string]: unknown }) => void

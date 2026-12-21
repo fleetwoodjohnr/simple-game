@@ -1,0 +1,393 @@
+.match:has(.exchange) {
+  max-width: 1850px;
+  padding: 18px 2.5vw 32px;
+}
+.exchange {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 400px);
+  gap: 2vw;
+  align-items: start;
+}
+.chart {
+  min-width: 0;
+  align-self: stretch;
+}
+.charthead h1 {
+  font-size: clamp(24px, 2.3vw, 36px);
+}
+.zoom {
+  gap: 0;
+  border: 1px solid #e8e0af55;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.zoom button {
+  width: 40px;
+  height: 36px;
+  color: var(--ivory);
+}
+.zoom button:hover {
+  background: #e8e0af18;
+}
+.zoom button:disabled {
+  opacity: 0.46;
+}
+.mapwindow {
+  width: 100%;
+  height: min(calc(100vh - 218px), 55vw);
+  min-height: 425px;
+  overflow: auto;
+  scrollbar-color: var(--gold) transparent;
+}
+.islandmap {
+  display: block;
+  margin: auto;
+  min-height: 100%;
+}
+.mapinfo {
+  font-size: 15px;
+  color: #ffeaca;
+  display: block;
+  margin: 0 auto;
+  line-height: 1.8;
+}
+.mapinfo span {
+  font-size: 14px;
+  margin-left: 8px;
+  border-bottom: 1px solid var(--gold);
+}
+.mapinfo:hover {
+  color: white;
+}
+.dock {
+  cursor: pointer;
+}
+.dock:focus-visible {
+  outline: none;
+}
+.dock:focus-visible > path:first-child {
+  stroke: #f9a839;
+  stroke-width: 6;
+}
+.dock:hover > path:first-child {
+  fill: #ffe6a3;
+}
+.manifest {
+  padding: 20px;
+  margin-top: 6px;
+  border-radius: 15px;
+  overflow: visible;
+}
+.round,
+.shiplog > strong,
+.place,
+.postcard > strong {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.105em;
+  font-size: 12px;
+}
+.pot {
+  font-weight: 760;
+  color: #784417;
+  border-radius: 18px;
+  background: #f5e3b6;
+  font-size: 15px;
+  padding: 6px 12px;
+  gap: 6px;
+}
+.captains {
+  padding: 12px 0;
+}
+.captain {
+  padding: 7px 8px;
+  border-radius: 8px;
+  width: 100%;
+  font-size: 15px;
+  gap: 6px;
+}
+.captain:hover {
+  background: #efe8d6;
+}
+.captain.current {
+  background: #f6e6c2;
+  box-shadow: inset 3px 0 #bf8830;
+}
+.captain strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.captain > span:last-child {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.flag {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: white;
+}
+.playarea {
+  border-block: 1px solid var(--line);
+  padding: 18px 0;
+}
+.place {
+  color: #4c6455;
+  gap: 6px;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.playarea .row + .row,
+.playarea > .btn + .btn,
+.playarea > .btn + .row {
+  margin-top: 10px;
+}
+.playarea p {
+  font-size: 15px;
+  margin: 7px 0 14px;
+}
+.playarea .waiting {
+  margin: 0;
+}
+.playarea .btn {
+  padding: 9px;
+  min-height: 44px;
+  gap: 7px;
+  font-size: 15px;
+}
+.shiplog {
+  margin-top: 16px;
+  max-height: 148px;
+  overflow-y: auto;
+}
+.shiplog > strong {
+  color: var(--soft);
+}
+.shiplog p {
+  margin: 7px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.shiplog p:first-of-type {
+  color: var(--ink);
+  font-weight: 630;
+}
+.postcard {
+  background: #e4f0db;
+  border: 3px double #709c78;
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+  animation: turn-over 0.45s both;
+}
+.postcard.fortune {
+  background: #ffebda;
+  border-color: #b4766e;
+}
+.eventart {
+  width: 100%;
+  display: block;
+  margin: 8px auto 14px;
+  max-height: 86px;
+}
+.windfall {
+  background: #f0c764;
+  padding: 10px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  animation: jackpot 0.65s;
+}
+.holding {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.holding button {
+  border: 1px solid #cfba91;
+  border-radius: 6px;
+  background: #f8eccf;
+  font-size: 14px;
+  padding: 8px 10px;
+  margin-top: 8px;
+}
+.holding button:hover {
+  background: #ead2a1;
+}
+.flexwrap {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cashline {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  padding: 10px 0;
+  font-weight: 700;
+}
+.trader label,
+.boats label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 0;
+  gap: 6px;
+}
+.trader label.row {
+  justify-content: start;
+  cursor: pointer;
+}
+.trader fieldset {
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.trader legend {
+  font-weight: 700;
+}
+.trader input[type='number'] {
+  width: 98px;
+}
+.trader input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--green);
+}
+.build-site {
+  animation: build 0.35s ease-out;
+}
+@keyframes build {
+  from {
+    transform: scaleY(0.35);
+  }
+  70% {
+    transform: scaleY(1.05);
+  }
+}
+.cube {
+  animation: toss 0.4s ease-out;
+}
+.bobbing {
+  animation: bob 3s infinite ease-in-out;
+}
+.waves {
+  opacity: 0.43;
+  animation: drift 5s infinite alternate ease-in-out;
+}
+.mill {
+  transform-origin: 0 -32px;
+  animation: spin 12s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes drift {
+  from {
+    translate: -5px 0;
+  }
+  to {
+    translate: 6px 4px;
+  }
+}
+@keyframes bob {
+  50% {
+    translate: 0 -6px;
+  }
+}
+@keyframes toss {
+  from {
+    transform: translate(-15px, -20px) rotate(160deg) scale(0.7);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes turn-over {
+  from {
+    transform: perspective(360px) rotateY(84deg);
+  }
+}
+@keyframes jackpot {
+  50% {
+    transform: scale(1.07);
+  }
+}
+@media (min-aspect-ratio: 16/9) and (min-width: 981px) {
+  .islandmap {
+    max-height: none;
+  }
+  .mapwindow {
+    max-height: none;
+    height: calc(100vh - 190px);
+  }
+}
+@media (max-width: 980px) {
+  .exchange {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .mapwindow {
+    min-height: 0;
+    height: 64vw;
+  }
+  .manifest {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+    padding: 14px;
+  }
+  .captains {
+    grid-area: 2/1;
+  }
+  .playarea {
+    grid-area: 1/2/3/3;
+    border: none;
+    padding: 8px 0;
+  }
+  .shiplog {
+    grid-column: 1/-1;
+    margin-top: 4px;
+  }
+}
+@media (max-width: 620px) {
+  .charthead h1 {
+    font-size: 21px;
+  }
+  .zoom button {
+    width: 30px;
+    height: 30px;
+  }
+  .manifest {
+    display: block;
+  }
+  .mapinfo {
+    font-size: 13px;
+  }
+  .mapinfo span {
+    font-size: 12px;
+  }
+  .captains {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .captain {
+    width: 50%;
+    font-size: 13px;
+    padding: 6px 3px;
+    gap: 4px;
+  }
+  .captain svg:first-of-type {
+    display: none;
+  }
+  .place {
+    margin-bottom: 8px;
+  }
+  .shiplog {
+    max-height: 105px;
+  }
+}

@@ -16,6 +16,16 @@ try {
   const page = await app.firstWindow()
   page.setDefaultTimeout(7000)
   const button = (name, p = page) => p.getByRole('button', { name, exact: true })
+  await button('Updates').click()
+  const version = await app.evaluate(({ app }) => app.getVersion())
+  await page
+    .getByRole('dialog')
+    .getByText('Simple Games ' + version)
+    .waitFor()
+  const toggle = page.getByRole('checkbox', { name: 'Automatic updates' })
+  assert.equal(await toggle.isChecked(), true)
+  if (process.env.GAMES_EXECUTABLE) await toggle.uncheck()
+  await button('Close dialog').click()
   await button('Play Hearts').click()
   assert.match(page.url(), /^http:\/\/127\.0\.0\.1:\d+\/$/)
   await button('Start game').click()
@@ -28,6 +38,11 @@ try {
   app = await launch()
   const next = await app.firstWindow()
   next.setDefaultTimeout(7000)
+  if (process.env.GAMES_EXECUTABLE) {
+    await button('Updates', next).click()
+    assert.equal(await next.getByRole('checkbox', { name: 'Automatic updates' }).isChecked(), false)
+    await button('Close dialog', next).click()
+  }
   await button('Resume', next).click()
   await button('Resume game', next).click()
   await next.locator('.hand button').first().waitFor()

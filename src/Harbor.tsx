@@ -1,131 +1,148 @@
 import { useState } from 'react'
-import { Anchor, Dices, Handshake, Flag } from 'lucide-react'
-import { board, rent, fee, refund } from '../server/board.js'
-import { Port } from './Art'
+import {
+  Dices,
+  Handshake,
+  Flag,
+  Building2,
+  Coins,
+  LockKeyhole,
+  Anchor,
+  ChevronRight
+} from 'lucide-react'
+import { board, colors, rent, payoff, BOND, UPKEEP } from '../server/board.js'
+import { Islands } from './Islands'
+import { EventArt, ShipIcon, LandmarkArt } from './PortArt'
 import { Modal } from './Common'
-import type { GameProps, PortState, Seat } from './types'
-const colors = ['#b83335', '#1856a7', '#8e4793', '#26734a', '#bd5c0b', '#30323c']
-const coords = (i: number) =>
-  i < 6 ? [i + 1, 1] : i < 12 ? [7, i - 5] : i < 18 ? [19 - i, 7] : [1, 25 - i]
-function Pin({ i }: { i: number }) {
+import type { PortProps, Estate, Voyage } from './types'
+import './harbor.css'
+
+const deck = (key: string) => (key === 'fortune' ? 'Harbor Fortune' : 'Community Fund')
+const money = (g: Voyage, i: number) => rent(g.lots, i, g.dice[0] + g.dice[1] || 7)
+const choices = (i: number) => ({
+  upgrade: 'Build · $' + board[i].build,
+  demolish: 'Sell level · $' + board[i].build / 2,
+  mortgage: 'Mortgage · $' + board[i].price / 2,
+  redeem: 'Redeem · $' + payoff(i)
+})
+function Holdings({ s, act, close }: { close: () => void } & PortProps) {
+  const { pub: g, you, priv: allowed } = s
+  const debt = g.debt
+  const ids = g.lots.flatMap((l, i) => (l.owner === you ? [i] : []))
   return (
-    <span className="pin" style={{ background: colors[i] }}>
-      {i + 1}
-    </span>
-  )
-}
-function Board({ g, seats }: { g: PortState; seats: Seat[] }) {
-  const [site, inspect] = useState<number>()
-  const lot = site !== undefined ? g.lots[site] : null
-  return (
-    <div className="board">
-      <div className="sea">
-        <svg viewBox="0 0 600 390" preserveAspectRatio="xMidYMid slice" aria-hidden>
-          <Port />
-        </svg>
-        <div className="portmark">
-          <Anchor />
-          Harbor Exchange
-        </div>
-        {g.die > 0 && (
-          <span className="die" key={g.turn + '-' + g.round} aria-label={'Rolled ' + g.die}>
-            {' ⚀⚁⚂⚃⚄⚅'[g.die]}
-          </span>
-        )}
+    <Modal title={debt ? 'Raise funds' : 'Your sites'} close={close}>
+      <div className="cashline">
+        {debt ? 'Still due $' + (debt.amount - g.players[you].cash) : 'Balance $' + g.players[you].cash}
       </div>
-      {board.map((b, i) => {
-        const { owner, level } = g.lots[i],
-          [x, y] = coords(i)
+      {ids.map((i) => {
+        const l = g.lots[i],
+          b = board[i],
+          actions = choices(i)
         return (
-          <button
-            className={'lot ' + (i === g.players[g.turn].pos ? 'here' : '')}
-            key={i}
-            onClick={() => inspect(i)}
-            style={{ gridColumn: x, gridRow: y, borderColor: b.color }}
-          >
-            <strong>{b.name}</strong>
-            <small>
-              {!b.price ? (
-                '+$60'
-              ) : owner < 0 ? (
-                '$' + b.price
-              ) : (
-                <>
-                  <b style={{ color: colors[owner] }}>P{owner + 1}</b> {'★'.repeat(level)} $
-                  {rent(g.lots, i)}
-                </>
+          <div key={i} className="holding">
+            <div className="row">
+              <svg viewBox="-42 -80 84 92" width={46} aria-hidden>
+                <LandmarkArt i={i} level={l.level} />
+              </svg>
+              <div>
+                <strong>{b.name}</strong>
+                <br />
+                <small>
+                  {b.district || 'Service'} · {l.mortgaged ? 'Mortgaged' : '$' + money(g, i) + ' rent'}
+                  {b.build ? ' · ' + (l.level === 5 ? 'Tower' : 'Level ' + l.level) : ''}
+                </small>
+              </div>
+            </div>
+            <div className="row flexwrap">
+              {(Object.keys(actions) as (keyof typeof actions)[]).map(
+                (t) =>
+                  allowed?.[t as keyof Estate].includes(i) && (
+                    <button key={t} onClick={() => act({ t, i })}>
+                      {actions[t]}
+                    </button>
+                  )
               )}
-            </small>
-            <span className="pieces">
-              {g.players.map((p, j) => (!p.out && p.pos === i ? <Pin key={j} i={j} /> : null))}
-            </span>
-          </button>
+            </div>
+          </div>
         )
       })}
-      {site !== undefined && lot && (
-        <Modal title={board[site].name} close={() => inspect(undefined)}>
-          {board[site].price ? (
-            <>
-              <p>
-                {board[site].district} district · ${board[site].price}
-              </p>
-              <p>
-                {lot.owner >= 0
-                  ? 'Owned by ' + seats[lot.owner].name + ' · Level ' + lot.level
-                  : 'Available for purchase'}
-              </p>
-              <p>
-                Rent ${rent(g.lots, site)} · Upgrade ${board[site].price / 2} · Sell $
-                {refund(site, lot.level)}
-              </p>
-            </>
-          ) : (
-            <p>Land here to collect $60 in cargo fees.</p>
-          )}
-        </Modal>
-      )}
-    </div>
+      <p>
+        Own all three sites in a district to build evenly. Sell all levels before mortgaging or trading.
+        Mortgaged sites collect no rent.
+      </p>
+      <button className="btn primary" onClick={close}>
+        Done
+      </button>
+    </Modal>
   )
 }
-function TradeForm({ s, act, cancel }: GameProps<'harbor'> & { cancel: () => void }) {
+
+function TradeForm({ s, act, close }: PortProps & { close: () => void }) {
   const { pub: g, you: p } = s
-  const others = g.players.flatMap((q, j) => (q.out || j === p ? [] : [j]))
+  const others = g.players.flatMap((pl, j) => (!pl.out && j !== p ? [j] : []))
   const [to, target] = useState(others[0])
-  function options(owner: number) {
+  const [error, setError] = useState('')
+  function side(owner: number, key: string) {
+    const sites = g.lots.flatMap((l, i) =>
+      l.owner === owner && !g.lots.some((other, j) => other.level && board[j].group === board[i].group)
+        ? [i]
+        : []
+    )
     return (
-      <>
-        <option value={-1}>No site</option>
-        {g.lots.map((l, i) =>
-          l.owner === owner ? (
-            <option value={i} key={i}>
-              {board[i].name} · Level {l.level}
-            </option>
-          ) : null
+      <fieldset key={owner}>
+        <legend>{owner === p ? 'You offer' : 'You request'}</legend>
+        {sites.map((i) => (
+          <label className="row" key={i}>
+            <input type="checkbox" name={key} value={i} />
+            {board[i].name} {g.lots[i].mortgaged ? '(mortgaged)' : ''}
+          </label>
+        ))}
+        {!!g.players[owner].passes.length && (
+          <label>
+            Pass
+            <select name={key + 'Pass'}>
+              <option value="">None</option>
+              {g.players[owner].passes.map((k) => (
+                <option key={k} value={k}>
+                  {deck(k)}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
-      </>
+        <label>
+          Cash (up to ${g.players[owner].cash})
+          <input
+            type="number"
+            name={key + 'Cash'}
+            min="0"
+            max={g.players[owner].cash}
+            defaultValue="0"
+          />
+        </label>
+      </fieldset>
     )
   }
   return (
-    <Modal title="Make a trade" close={cancel}>
-      <p>Offer a site, cash, or both. Each player must receive something.</p>
+    <Modal title="Offer a trade" close={close}>
       <form
-        className="offer"
+        className="trader"
         onSubmit={(e) => {
           e.preventDefault()
-          const f = new FormData(e.currentTarget)
-          act({
-            t: 'trade',
-            to,
-            give: Number(f.get('give')),
-            want: Number(f.get('want')),
-            cash: Number(f.get('pay')) - Number(f.get('receive'))
-          })
-          cancel()
+          const data = new FormData(e.currentTarget)
+          const give = data.getAll('give').map(Number),
+            want = data.getAll('want').map(Number)
+          const cash = Number(data.get('giveCash')) - Number(data.get('wantCash'))
+          const givePass = data.get('givePass') || null,
+            wantPass = data.get('wantPass') || null
+          if (!(give.length || givePass || cash > 0) || !(want.length || wantPass || cash < 0))
+            return setError('Offer something from both sides.')
+          act({ t: 'trade', to, give, want, givePass, wantPass, cash })
+          close()
         }}
       >
         <label>
           Trade with
-          <select onChange={(e) => target(+e.target.value)}>
+          <select value={to} onChange={(e) => target(+e.target.value)}>
             {others.map((j) => (
               <option key={j} value={j}>
                 {s.seats[j].name}
@@ -133,54 +150,79 @@ function TradeForm({ s, act, cancel }: GameProps<'harbor'> & { cancel: () => voi
             ))}
           </select>
         </label>
-        <label>
-          Offer<select name="give">{options(p)}</select>
-        </label>
-        <label>
-          Request
-          <select key={to} name="want">
-            {options(to)}
-          </select>
-        </label>
-        <label>
-          Pay ($)
-          <input name="pay" type="number" min="0" defaultValue="0" max={g.players[p].cash} />
-        </label>
-        <label>
-          Receive ($)
-          <input name="receive" type="number" min="0" defaultValue="0" max={g.players[to].cash} />
-        </label>
+        {side(p, 'give')}
+        {side(to, 'want')}
+        {error && <p role="alert">{error}</p>}
         <button className="btn primary">Send offer</button>
       </form>
     </Modal>
   )
 }
-function Decision({ s, act }: GameProps<'harbor'>) {
-  const { pub: g, seats, you } = s
-  const [offering, set] = useState(false)
-  const { players, phase, turn, auction: a, trade: t } = g
-  const who = s.awaiting[0]
-  const pos = players[turn].pos,
+function Decision({ s, act }: PortProps) {
+  const [modal, set] = useState<'trade' | 'holdings'>()
+  const { pub: g, you, seats } = s,
+    { phase, players, turn, auction: a, trade: t, debt, event } = g
+  const who = s.awaiting[0],
+    mine = who === you,
+    player = players[turn]
+  const pos = player.pos,
     b = board[pos]
-  if (who !== you)
+  const owned = g.lots.filter((l) => l.owner === turn).length
+  const close = () => set(undefined)
+  const waiting = (
+    <p className="waiting">
+      {seats[who].name}{' '}
+      {a
+        ? 'is bidding on ' + b.name
+        : t
+          ? 'is considering a trade'
+          : player.jail
+            ? 'is in Port Jail'
+            : 'is playing'}
+      …
+    </p>
+  )
+  if (event)
     return (
-      <div className="wait">
-        {seats[who].name}{' '}
-        {a
-          ? 'is bidding on ' + b.name
-          : t
-            ? 'is reviewing an offer'
-            : phase === 'debt'
-              ? 'is selling assets'
-              : 'is playing'}
+      <div className={'postcard ' + event.key} key={g.motion.id}>
+        <strong>{deck(event.key)}</strong>
+        <EventArt action={event.action} />
+        <h3>{event.title}</h3>
+        <p>{event.description}</p>
+        {mine ? (
+          <button className="btn primary" onClick={() => act({ t: 'ack' })}>
+            Continue <ChevronRight size={18} />
+          </button>
+        ) : (
+          waiting
+        )}
       </div>
     )
+  if (!mine) return waiting
   if (phase === 'roll')
     return (
-      <button className="btn primary" onClick={() => act({ t: 'roll' })}>
-        <Dices />
-        Roll die
-      </button>
+      <>
+        {player.jail > 0 && (
+          <>
+            <h3>
+              <LockKeyhole size={19} /> Detained · Try {player.jail} of 3
+            </h3>
+            <p>Roll doubles to leave. A third miss costs ${BOND}.</p>
+            {player.passes.map((key) => (
+              <button key={key} className="btn" onClick={() => act({ t: 'release', key })}>
+                Use {deck(key)} pass
+              </button>
+            ))}
+            <button className="btn" disabled={player.cash < BOND} onClick={() => act({ t: 'bond' })}>
+              Pay ${BOND} bond
+            </button>
+          </>
+        )}
+        <button className="btn primary" onClick={() => act({ t: 'roll' })}>
+          <Dices />
+          Roll dice
+        </button>
+      </>
     )
   if (phase === 'buy')
     return (
@@ -188,11 +230,13 @@ function Decision({ s, act }: GameProps<'harbor'>) {
         <h3>
           {b.name} · ${b.price}
         </h3>
-        <p>Rent ${rent(g.lots, pos)} per visit</p>
+        <p>
+          {b.district || 'Service'} · ${money(g, pos)} rent
+        </p>
         <div className="row">
           <button
             className="btn primary"
-            disabled={players[you].cash < b.price}
+            disabled={player.cash < b.price}
             onClick={() => act({ t: 'buy' })}
           >
             Buy
@@ -207,7 +251,7 @@ function Decision({ s, act }: GameProps<'harbor'>) {
     return (
       <>
         <h3>Auction · {b.name}</h3>
-        <p>{a.high < 0 ? 'No bids yet' : seats[a.high].name + ' leads at $' + (a.next - 10)}</p>
+        <p>{a.high < 0 ? 'Opening bid' : seats[a.high].name + ' leads with $' + (a.next - 10)}</p>
         <div className="row">
           <button className="btn primary" onClick={() => act({ t: 'bid' })}>
             Bid ${a.next}
@@ -219,14 +263,19 @@ function Decision({ s, act }: GameProps<'harbor'>) {
       </>
     )
   if (t) {
-    const terms = (i: number, cash: number) =>
-      [i >= 0 ? board[i].name : '', cash > 0 ? '$' + cash : ''].filter(Boolean).join(' + ')
+    const terms = (ids: number[], cash: number, pass?: string) =>
+      [
+        ...ids.map((i) => board[i].name + (g.lots[i].mortgaged ? ' (mortgaged)' : '')),
+        pass && deck(pass) + ' pass',
+        cash > 0 && '$' + cash
+      ]
+        .filter(Boolean)
+        .join(' + ')
     return (
       <>
-        <h3>{seats[turn].name} offers a trade</h3>
-        <p>
-          Get {terms(t.give, t.cash)} for {terms(t.want, -t.cash)}
-        </p>
+        <h3>Offer from {seats[turn].name}</h3>
+        <p>Receive {terms(t.give, t.cash, t.givePass)}</p>
+        <p>Give {terms(t.want, -t.cash, t.wantPass)}</p>
         <div className="row">
           <button className="btn primary" onClick={() => act({ t: 'accept' })}>
             Accept
@@ -238,81 +287,121 @@ function Decision({ s, act }: GameProps<'harbor'>) {
       </>
     )
   }
-  if (g.debt)
-    return (
-      <>
-        <h3>
-          Raise ${g.debt.amount - players[you].cash} to pay{' '}
-          {g.debt.to < 0 ? 'port dues' : seats[g.debt.to].name}
-        </h3>
-        {g.lots.map((l, i) =>
-          l.owner === you ? (
-            <button key={i} className="btn" onClick={() => act({ t: 'sell', i })}>
-              Sell {board[i].name} · ${refund(i, l.level)}
-            </button>
-          ) : null
-        )}
-      </>
-    )
   return (
     <>
+      {debt ? (
+        <>
+          <h3>Raise ${debt.amount - player.cash}</h3>
+          <p>
+            Pay ${debt.amount} for {debt.reason}. Sell levels or mortgage sites.
+          </p>
+        </>
+      ) : (
+        <>
+          {g.doubles > 0 ? <p>Doubles! You have another roll.</p> : <p>Wages due · ${owned * UPKEEP}</p>}
+          <button className="btn primary" onClick={() => act({ t: 'end' })}>
+            <Flag size={17} />
+            {g.doubles ? 'Take extra roll' : 'End turn'}
+          </button>
+        </>
+      )}
       <div className="row">
-        <button className="btn primary" onClick={() => act({ t: 'end' })}>
-          <Flag size={16} />
-          End turn
+        <button className="btn" disabled={!owned} onClick={() => set('holdings')}>
+          <Building2 size={18} />
+          {debt ? 'Raise funds' : 'Manage'}
         </button>
-        {!g.traded && (
-          <button className="btn" disabled={!g.lots.some((l) => l.owner >= 0)} onClick={() => set(true)}>
+        {!debt && !g.traded && (
+          <button className="btn" onClick={() => set('trade')}>
             <Handshake size={18} />
             Trade
           </button>
         )}
       </div>
-      {!!s.priv?.upgrades.length && (
-        <details>
-          <summary>Upgrade sites</summary>
-          {s.priv.upgrades.map((i) => (
-            <button className="btn" key={i} onClick={() => act({ t: 'upgrade', i })}>
-              {board[i].name} · ${board[i].price / 2}
-            </button>
-          ))}
-        </details>
-      )}
-      {offering && <TradeForm s={s} act={act} cancel={() => set(false)} />}
+      {modal === 'holdings' && <Holdings s={s} act={act} close={close} />}
+      {modal === 'trade' && !debt && <TradeForm s={s} act={act} close={close} />}
     </>
   )
 }
-export function Harbor({ s, act }: GameProps<'harbor'>) {
+
+export function Harbor({ s, act }: PortProps) {
   const { pub: g } = s
+  const who = s.awaiting[0]
+  const [captain, detail] = useState<number>()
   return (
-    <section className="harbor">
-      <Board g={g} seats={s.seats} />
-      <div className="panel pad market">
-        <h1>Harbor Exchange</h1>
-        <small>
-          Round {g.round} · Port dues ${fee(g.round)}
-        </small>
-        <div className="ledger">
-          {s.seats.map((seat, i) => (
-            <div key={i} className={'row ' + (s.awaiting.includes(i) ? 'current' : '')}>
-              <Pin i={i} />
-              <strong>
-                {seat.name}
-                {i === s.you ? ' (you)' : ''}
-              </strong>
-              <span>{g.players[i].out ? 'Out' : '$' + g.players[i].cash}</span>
+    <section className="exchange">
+      <Islands s={s} />
+      <aside className="panel manifest">
+        <div className="row spread">
+          <strong className="round">Round {g.round}</strong>
+          <div className="row pot">
+            <Coins size={18} /> Pot ${g.pot}
+          </div>
+        </div>
+        <div className="captains">
+          {s.seats.map((seat, i) => {
+            const player = g.players[i]
+            return (
+              <button
+                className={'row captain ' + (who === i ? 'current' : '')}
+                key={i}
+                onClick={() => detail(i)}
+              >
+                <span className="flag" style={{ backgroundColor: colors[i] }}>
+                  {i + 1}
+                </span>
+                <ShipIcon i={i} token={player.token} />
+                <strong>
+                  {seat.name}
+                  {s.you === i ? ' (you)' : ''}
+                </strong>
+                {!!player.jail && <LockKeyhole size={15} aria-label="Detained" />}
+                <span>{player.out ? 'Out' : '$' + player.cash}</span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="playarea" aria-live="polite">
+          <div className="row place">
+            <Anchor size={15} />
+            {board[g.players[g.turn].pos].name} · {s.you === who ? 'Your move' : s.seats[who].name}
+          </div>
+          {g.winPot && g.winPot.amount > 0 && (
+            <div key={g.winPot.id} className="windfall">
+              {s.seats[g.winPot.seat].name} won ${g.winPot.amount}!
             </div>
-          ))}
+          )}
+          <Decision s={s} act={act} key={g.phase + '-' + who} />
         </div>
-        <div className="decision" aria-live="polite">
-          <Decision s={s} act={act} />
+        <div className="shiplog">
+          <strong>Ship’s log</strong>
+          {g.log.length ? (
+            g.log.map((l, i) => <p key={i}>{l}</p>)
+          ) : (
+            <p>All captains start at Home Port. Roll to set sail.</p>
+          )}
         </div>
-        <div className="log">
-          {g.log.slice(0, 4).map((l, i) => (
-            <p key={i}>{l}</p>
-          ))}
-        </div>
-      </div>
+        {captain !== undefined && (
+          <Modal title={s.seats[captain].name} close={() => detail(undefined)}>
+            <p>
+              Balance ${g.players[captain].cash} · {board[g.players[captain].pos].name}
+            </p>
+            {g.players[captain].passes.map((k) => (
+              <p key={k}>{deck(k)} release pass</p>
+            ))}
+            <h3>Portfolio</h3>
+            {g.lots.every((l) => l.owner !== captain) && <p>No sites yet.</p>}
+            {g.lots.map(
+              (l, i) =>
+                l.owner === captain && (
+                  <p key={i} className="row spread">
+                    {board[i].name}
+                    <span>{l.mortgaged ? 'Mortgaged' : '$' + money(g, i) + ' rent'}</span>
+                  </p>
+                )
+            )}
+          </Modal>
+        )}
+      </aside>
     </section>
   )
 }

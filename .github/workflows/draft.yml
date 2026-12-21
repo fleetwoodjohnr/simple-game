@@ -1,0 +1,48 @@
+name: Prepare a release draft
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful main build run ID for this version
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the tested commit and matching release tag
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          tag="v$(node -p 'require("./package.json").version')"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-list -n 1 "$tag")" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e --arg sha "$GITHUB_SHA" '
+            .head_sha == $sha and .head_branch == "main" and .event == "push"
+            and .path == ".github/workflows/build.yml" and .conclusion == "success"'
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Collect verified installers and release feeds
+        run: |
+          mkdir release
+          for os in Linux Windows macOS; do
+            gh run download "$RUN_ID" --name "installers-$os" --dir release
+          done
+          (cd release && sha256sum Simple-Games-* latest*.yml > SHA256SUMS.txt)
+          awk '/^# / && n++ {exit} {print}' CHANGELOG.md > notes.md
+      - name: Stage a draft for review
+        run: |
+          gh release create "$TAG" --verify-tag --draft --title "Simple Games ${TAG#v}" --notes-file notes.md release/*
+          gh release view "$TAG" --json assets --jq '.assets[] | [.digest, .name] | @tsv' > hashes.tsv
+          (cd release && sha256sum *) | sort > expected
+          awk -F '\t' '{sub(/^sha256:/,"",$1); print $1 "  " $2}' hashes.tsv | sort | diff -u expected -

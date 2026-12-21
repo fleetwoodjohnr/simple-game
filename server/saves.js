@@ -27,7 +27,9 @@ export function saves(dir) {
       const view = game.pub()
       if (
         id === 'harbor' &&
-        (!view.lots || view.lots.length !== 24 || view.players.length !== data.seats.length)
+        (!view.lots ||
+          view.lots.length !== (view.edition === 2 ? 40 : 24) ||
+          view.players.length !== data.seats.length)
       )
         throw Error('Incomplete board')
       data.seats.forEach((_, i) => game.priv(i))
