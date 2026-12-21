@@ -1,0 +1,100 @@
+import { chromium } from 'playwright'
+import { serve } from '../server/index.js'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import assert from 'node:assert/strict'
+
+const dir = mkdtempSync(join(tmpdir(), 'simple-games-test-'))
+const server = await serve(dir, 0, { pace: 100 })
+const browser = await chromium.launch()
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } })
+ctx.setDefaultTimeout(5000)
+const errors = []
+ctx.on('page', (page) => {
+  page.on('pageerror', (err) => errors.push(err.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text())
+  })
+  page.on('request', (req) => {
+    if (!req.url().startsWith(server.url)) errors.push(req.url())
+  })
+})
+const host = await ctx.newPage()
+const button = (name, page = host) => page.getByRole('button', { name, exact: true })
+const hit = (name, page) => button(name, page).click()
+async function exit() {
+  await hit('Save & exit')
+  await host.getByRole('dialog').getByText('Save & exit').click()
+  await host.getByText('Choose a game').waitFor()
+}
+try {
+  await host.goto(server.url)
+  await host.getByText('Choose a game').waitFor()
+  for (const width of [320, 768, 1024, 1440]) {
+    await host.setViewportSize({ width, height: 820 })
+    assert.ok(await host.evaluate(() => document.body.scrollWidth <= innerWidth))
+  }
+  await hit('How to play Hearts')
+  await host.keyboard.press('Escape')
+  await hit('Play Hearts')
+  await host.getByLabel('Seat 2 type').selectOption('local')
+  await host.getByLabel('Player 2 name').fill('Alice')
+  await host.getByLabel('Player 2 name').press('Tab')
+  await host.locator('[aria-label$=" difficulty"]').first().selectOption('hard')
+  await hit('Start game')
+  for (const who of ['Player 1', 'Alice']) {
+    await host.getByText('Pass to ' + who).waitFor()
+    assert.equal(await host.locator('.hand').count(), 0)
+    await hit('Reveal hand')
+    const cards = host.locator('.hand button')
+    await cards.first().waitFor()
+    assert.equal(await cards.count(), 13)
+    for (const i of [0, 2, 4]) await cards.nth(i).press('Enter')
+    await hit('Pass 3/3')
+  }
+  await exit()
+  await hit('Resume')
+  await hit('Resume game')
+  await host.locator('.match').waitFor()
+  await exit()
+  console.log('Hearts pass-and-play and saved game passed')
+  await hit('Play Spite & Malice')
+  const guest = await ctx.newPage()
+  await guest.goto(server.url)
+  await hit('Change player name', guest)
+  await guest.getByRole('textbox', { name: 'Player name' }).fill('Lina')
+  await hit('Save name', guest)
+  await hit('Join table', guest)
+  await host.getByText('Lina').waitFor()
+  await hit('Start game')
+  await host.locator('.hand button').first().press('Enter')
+  await host.locator('.personal .piles button').first().press('Enter')
+  await guest.getByText(/Your turn/).waitFor()
+  await guest.reload()
+  await guest.getByText(/Your turn/).waitFor()
+  await guest.locator('.hand button').first().press('Enter')
+  await guest.locator('.personal .piles button').first().press('Enter')
+  await host.getByText(/Your turn/).waitFor()
+  await guest.close()
+  await hit('Use CPU')
+  await exit()
+  console.log('Spite & Malice independent tabs, rejoin and CPU substitution passed')
+  await hit('Play Harbor Exchange')
+  await hit('Start game')
+  await hit('Roll die')
+  await host
+    .getByText(/rolled/)
+    .first()
+    .waitFor()
+  if (await button('Buy').count()) await hit('Buy')
+  await hit('End turn')
+  await host.locator('.board').waitFor()
+  await exit()
+  assert.deepEqual(errors, [])
+  console.log('Harbor Exchange and offline assets passed')
+} finally {
+  await browser.close()
+  server.close()
+  rmSync(dir, { recursive: true, force: true })
+}

@@ -1,0 +1,175 @@
+import { ArrowLeft, Bot, Monitor, Play, Plus, UserRound, UserPlus, X } from 'lucide-react'
+import { Art } from './Art'
+import type { Meta, Send, State } from './types'
+import { Invite, Replacements, RulesButton } from './Common'
+
+export function Lobby({
+  s,
+  send,
+  meta,
+  help,
+  name
+}: {
+  s: State
+  send: Send
+  meta: Meta
+  help: () => void
+  name: string
+}) {
+  const me = s.seats.find((seat) => seat.mine)
+  const canEdit = s.host && !s.resume
+  const full = s.seats.length === meta.maxPlayers
+  const missing = s.seats.some((seat) => !seat.online)
+  return (
+    <main className="setup frame">
+      <div className="heading">
+        {me && (
+          <button className="back row" onClick={() => send({ t: s.host ? 'close' : 'leave' })}>
+            <ArrowLeft size={18} />
+            {s.host ? 'Library' : 'Leave'}
+          </button>
+        )}
+        <h1>{s.resume ? 'Resume game' : 'Set up table'}</h1>
+      </div>
+      <div className="setupGrid">
+        <div className="panel preview">
+          <Art id={s.id} />
+          <div className="pad">
+            <div className="row spread">
+              <h2>{meta.name}</h2>
+              <RulesButton name={meta.name} open={help} />
+            </div>
+            <small>
+              {meta.minPlayers}–{meta.maxPlayers} players
+            </small>
+            {meta.options.map((o) => (
+              <label className="row spread option" key={o.key}>
+                {o.label}
+                <select
+                  disabled={!canEdit}
+                  value={s.options[o.key]}
+                  onChange={(e) => send({ t: 'option', key: o.key, value: +e.target.value })}
+                >
+                  {o.choices.map((c) => (
+                    <option key={c.v} value={c.v}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            {s.id === 'harbor' && <p>Last player standing · $500 per player</p>}
+            {s.host && (
+              <details>
+                <summary>Invite another window</summary>
+                <Invite />
+              </details>
+            )}
+          </div>
+        </div>
+        <section className="panel pad roster">
+          <div className="row spread">
+            <h2>Players</h2>
+            <small>
+              {s.seats.length} / {meta.maxPlayers} seats
+            </small>
+          </div>
+          <p>
+            {s.host
+              ? s.resume
+                ? 'Your previous seats are reserved. Reconnect guests or replace them below.'
+                : 'Switch any CPU to a local player to share the screen. Guests can also join in another window.'
+              : me
+                ? 'You’re seated. Waiting for the host to start.'
+                : 'Join this game in your own window.'}
+          </p>
+          {s.seats.map((seat, i) => (
+            <div key={i} className="seat row">
+              <span className={'face ' + seat.kind}>
+                {seat.kind === 'cpu' ? <Bot /> : seat.kind === 'guest' ? <Monitor /> : <UserRound />}
+              </span>
+              {canEdit && seat.kind === 'local' ? (
+                <input
+                  key={seat.name}
+                  maxLength={18}
+                  defaultValue={seat.name}
+                  aria-label={'Player ' + (i + 1) + ' name'}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.currentTarget.blur()
+                  }}
+                  onBlur={(e) => {
+                    const value = e.target.value.trim()
+                    e.target.value = value || seat.name
+                    if (value !== seat.name && value) send({ t: 'rename', i, name: value })
+                  }}
+                />
+              ) : (
+                <b>{seat.name}</b>
+              )}
+              {canEdit && i > 0 && seat.kind !== 'guest' ? (
+                <select
+                  aria-label={'Seat ' + (i + 1) + ' type'}
+                  value={seat.kind}
+                  onChange={() => send({ t: 'toggle', i })}
+                >
+                  <option value="cpu">CPU</option>
+                  <option value="local">Local</option>
+                </select>
+              ) : (
+                <small>
+                  {!i ? 'Host' : seat.kind === 'cpu' ? 'CPU' : seat.mine ? 'Local' : 'Guest'}
+                </small>
+              )}
+              {seat.kind === 'cpu' && (
+                <select
+                  aria-label={seat.name + ' difficulty'}
+                  value={seat.level}
+                  disabled={!s.host}
+                  onChange={(e) => send({ t: 'level', i, level: e.target.value })}
+                >
+                  <option value="easy">Easy</option>
+                  <option value="standard">Standard</option>
+                  <option value="hard">Hard</option>
+                </select>
+              )}
+              {i > 0 && seat.kind !== 'guest' && canEdit && s.seats.length > meta.minPlayers && (
+                <button
+                  className="icon"
+                  aria-label={'Remove ' + seat.name}
+                  onClick={() => send({ t: 'remove', i })}
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+          ))}
+          <Replacements s={s} send={send} />
+          {canEdit && !full && (
+            <div className="row add">
+              <button className="row" onClick={() => send({ t: 'add', local: true })}>
+                <UserPlus size={18} />
+                Add player
+              </button>
+              <button className="row" onClick={() => send({ t: 'add' })}>
+                <Plus size={18} />
+                Add CPU
+              </button>
+            </div>
+          )}
+          {s.host ? (
+            <button className="btn primary" disabled={missing} onClick={() => send({ t: 'start' })}>
+              <Play size={16} fill="currentColor" />
+              {s.resume ? 'Resume game' : 'Start game'}
+            </button>
+          ) : (
+            !me && (
+              <button className="btn primary" onClick={() => send({ t: 'join', name })}>
+                Join table
+              </button>
+            )
+          )}
+        </section>
+      </div>
+    </main>
+  )
+}

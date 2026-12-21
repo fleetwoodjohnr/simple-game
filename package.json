@@ -1,0 +1,45 @@
+{
+  "name": "simple-games",
+  "productName": "Simple Games",
+  "description": "Classic card and board games for one computer, with friends or CPUs.",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "author": "Simple Games contributors",
+  "homepage": "https://github.com/fleetwoodjohnr/simple-game",
+  "license": "MIT",
+  "main": "desktop.js",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "start": "npm run build && electron .",
+    "dev": "npm run build && node server/cli.js",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test tests/rules.test.js tests/lobby.test.js",
+    "e2e": "node tests/e2e.js",
+    "dist": "npm run build && electron-builder --publish never",
+    "simulate": "node scripts/simulate.js",
+    "test:desktop": "node tests/desktop.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/dm-sans": "^5.2.0",
+    "@fontsource-variable/fraunces": "^5.2.0",
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "lucide-react": "1.91.0",
+    "prettier": "3.10.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.3"
+  },
+  "desktopName": "simple-games.desktop"
+}

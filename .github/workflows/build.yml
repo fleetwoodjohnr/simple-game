@@ -1,0 +1,56 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Run complete matches and browser tests
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb rpm
+          npx playwright install --with-deps --only-shell chromium
+          npm run simulate
+          npm run e2e
+      - name: Package desktop builds
+        run: npx electron-builder --publish never
+      - name: Test installed application files
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) GAMES_EXECUTABLE="$PWD/release/linux-unpacked/simple-games" xvfb-run -a npm run test:desktop ;;
+            Windows) GAMES_EXECUTABLE="$(cygpath -w "$PWD/release/win-unpacked/Simple Games.exe")" npm run test:desktop ;;
+            macOS) GAMES_EXECUTABLE="$PWD/release/mac-arm64/Simple Games.app/Contents/MacOS/Simple Games" npm run test:desktop ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ runner.os }}
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            release/*.AppImage
+            release/*.rpm
+            release/*.deb
+            release/*.dmg
+            release/*.exe
