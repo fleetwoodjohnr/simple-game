@@ -321,11 +321,66 @@ export function Port() {
     </>
   )
 }
+function ChessArt() {
+  const corners = (row: number) => [120 + row * 55, 172 + row * 48]
+  return (
+    <>
+      <rect width="600" height="390" fill="#2c3f5c" />
+      <Rays x={300} y={150} />
+      <circle cx="300" cy="150" r="128" fill="#e9b864" opacity=".9" />
+      {[0, 1, 2, 3].flatMap((row) =>
+        Array.from({ length: 8 }, (_, i) => {
+          const [, y] = corners(row)
+          const x = (f: number, r: number) => 300 + (f - 4) * (52 + r * 14)
+          return (
+            <path
+              key={row + '-' + i}
+              d={`M${x(i, row)} ${y}H${x(i + 1, row)}L${x(i + 1, row + 1)} ${y + 48}H${x(i, row + 1)}Z`}
+              fill={(row + i) % 2 ? '#8b5e3c' : '#f3deb0'}
+            />
+          )
+        })
+      )}
+      {/* king */}
+      <g
+        transform="translate(232 300)"
+        fill="#fff4d8"
+        stroke="#4a3428"
+        strokeWidth="4"
+        strokeLinejoin="round"
+      >
+        <path d="M-58 20H58V0L42 -16 24 -108 46 -124 30 -156H-30L-46 -124 -24 -108 -42 -16 -58 0Z" />
+        <path d="M-9 -156V-180H-26V-198H-9V-216H9V-198H26V-180H9V-156Z" />
+        <path d="M-30 -108H30M-42 -16H42" fill="none" />
+      </g>
+      {/* knight */}
+      <g
+        transform="translate(392 318)"
+        fill="#2b2226"
+        stroke="#e9b864"
+        strokeWidth="4"
+        strokeLinejoin="round"
+      >
+        <path d="M-52 16H56V-6L40 -20C46 -62 22 -74 18 -84L62 -82 70 -106 40 -146 14 -166 10 -190 -10 -168C-44 -156 -58 -112 -46 -20L-52 -6Z" />
+        <circle cx="14" cy="-132" r="6" fill="#e9b864" stroke="none" />
+      </g>
+      <Sparkles />
+    </>
+  )
+}
 export function Art({ id }: { id: string }) {
   return (
     <div className="art" aria-hidden="true">
       <svg viewBox="0 0 600 390" preserveAspectRatio="xMidYMid slice">
-        {id === 'hearts' ? <HeartsArt /> : id === 'spite' ? <SpiteArt /> : <Port />}
+        {id === 'hearts' ? (
+          <HeartsArt />
+        ) : id === 'spite' ? (
+          <SpiteArt />
+        ) : id === 'chess' ? (
+          <ChessArt />
+        ) : (
+          <Port />
+        )}
         <path
           d="M12 39Q39 39 39 12H561Q561 39 588 39V351Q561 351 561 378H39Q39 351 12 351Z"
           fill="none"

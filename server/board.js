@@ -1,89 +1,160 @@
-// The circuit starts at the shipyard. IDs never depend on translated labels.
+// name, colour, house cost, then each site: [name, price, rent by level 0–5]
+/** @type {[string, string, number, ...[string, number, number[]][]][]} */
 export const districts = [
-  ['Coral', '#d2543b', 'Net Loft', 'Fish Hall', 'Cannery'],
-  ['Sunrise', '#de951b', 'Daybreak', 'East Dock', 'Sun Wharf'],
-  ['Mariner', '#2483a8', 'Pilot Pier', 'Sail Loft', 'Shipyard'],
-  ['Orchard', '#579440', 'Lime Bay', 'Tea Dock', 'Spice Hall'],
-  ['Twilight', '#9962b3', 'West Pier', 'Star Quay', 'Night Port'],
-  ['Gulf', '#168277', 'Salt Pier', 'Pearl Bay', 'Deep Port']
+  [
+    'Driftwood',
+    '#8a5a3b',
+    50,
+    ['Net Loft', 60, [2, 10, 30, 90, 160, 250]],
+    ['Fish Hall', 60, [4, 20, 60, 180, 320, 450]]
+  ],
+  [
+    'Seafoam',
+    '#5fb9d4',
+    50,
+    ['Cannery', 100, [6, 30, 90, 270, 400, 550]],
+    ['Salt Pier', 100, [6, 30, 90, 270, 400, 550]],
+    ['East Dock', 120, [8, 40, 100, 300, 450, 600]]
+  ],
+  [
+    'Coral',
+    '#d4508c',
+    100,
+    ['Daybreak Quay', 140, [10, 50, 150, 450, 625, 750]],
+    ['Sun Wharf', 140, [10, 50, 150, 450, 625, 750]],
+    ['Lime Bay', 160, [12, 60, 180, 500, 700, 900]]
+  ],
+  [
+    'Lantern',
+    '#e8861f',
+    100,
+    ['Pilot Pier', 180, [14, 70, 200, 550, 750, 950]],
+    ['Sail Loft', 180, [14, 70, 200, 550, 750, 950]],
+    ['Shipyard', 200, [16, 80, 220, 600, 800, 1000]]
+  ],
+  [
+    'Signal',
+    '#cc3a30',
+    150,
+    ['Tea Dock', 220, [18, 90, 250, 700, 875, 1050]],
+    ['Spice Hall', 220, [18, 90, 250, 700, 875, 1050]],
+    ['West Pier', 240, [20, 100, 300, 750, 925, 1100]]
+  ],
+  [
+    'Sunrise',
+    '#e5bd1f',
+    150,
+    ['Star Quay', 260, [22, 110, 330, 800, 975, 1150]],
+    ['Night Port', 260, [22, 110, 330, 800, 975, 1150]],
+    ['Pearl Bay', 280, [24, 120, 360, 850, 1025, 1200]]
+  ],
+  [
+    'Kelp',
+    '#26804f',
+    200,
+    ['Deep Port', 300, [26, 130, 390, 900, 1100, 1275]],
+    ['Regatta Club', 300, [26, 130, 390, 900, 1100, 1275]],
+    ['Admiral’s Walk', 320, [28, 150, 450, 1000, 1200, 1400]]
+  ],
+  [
+    'Royal',
+    '#2b4a9b',
+    200,
+    ['Beacon Point', 350, [35, 175, 500, 1100, 1300, 1500]],
+    ['Crown Harbor', 400, [50, 200, 600, 1400, 1700, 2000]]
+  ]
 ]
 export const tokens = ['Sloop', 'Tugboat', 'Schooner', 'Ferry', 'Cruiser', 'Trawler']
 export const colors = ['#c53733', '#225aaf', '#863497', '#127449', '#b35208', '#3b3944']
-export const START_CASH = 900,
-  SALARY = 90,
+export const START_CASH = 1500,
+  SALARY = 200,
   BOND = 50,
-  UPKEEP = 6
-export const JAIL = 12,
+  HOUSES = 32,
+  HOTELS = 12
+export const JAIL = 10,
   ANCHORAGE = 20
+
 const special = {
   0: ['start', 'Home Port'],
-  3: ['fortune', 'Harbor Fortune'],
+  2: ['fund', 'Community Fund'],
+  4: ['tax', 'Dock Tax', 200],
   5: ['ferry', 'Reef Line'],
-  6: ['fund', 'Community Fund'],
-  8: ['tax', 'Dock Tax', 65],
-  10: ['market', 'Fish Market'],
-  12: ['jail', 'Port Jail'],
-  13: ['utility', 'Tidal Power'],
+  7: ['fortune', 'Harbor Fortune'],
+  10: ['jail', 'Port Jail'],
+  12: ['utility', 'Tidal Power'],
   15: ['ferry', 'Bay Line'],
-  17: ['fortune', 'Harbor Fortune'],
-  19: ['tax', 'Cargo Tax', 80],
+  17: ['fund', 'Community Fund'],
   20: ['anchor', 'Free Anchorage'],
-  22: ['fund', 'Community Fund'],
-  24: ['market', 'Tea Market'],
+  22: ['fortune', 'Harbor Fortune'],
   25: ['ferry', 'Cape Line'],
-  27: ['utility', 'Fresh Water'],
-  29: ['transfer', 'Port Patrol'],
-  30: ['market', 'Spice Market'],
-  32: ['tax', 'Port Tax', 95],
-  34: ['fortune', 'Harbor Fortune'],
+  28: ['utility', 'Fresh Water'],
+  30: ['transfer', 'Port Patrol'],
+  33: ['fund', 'Community Fund'],
   35: ['ferry', 'Gulf Line'],
-  37: ['fund', 'Community Fund']
+  36: ['fortune', 'Harbor Fortune'],
+  38: ['tax', 'Cargo Tax', 100]
 }
-let site = 0
-export const board = Array.from({ length: 40 }, (_, i) => {
-  if (special[i]) {
-    const [kind, name, amount = 0] = special[i]
-    return {
-      kind,
-      name,
-      amount,
-      price: kind === 'ferry' ? 180 : kind === 'utility' ? 140 : 0,
-      group: -1,
-      district: '',
-      color: '#236d75',
-      build: 0
-    }
-  }
-  const group = Math.floor(site / 3),
-    offset = site++ % 3
-  const [district, color, ...names] = districts[group]
-  return {
+const sites = districts.flatMap(([district, color, build, ...list], group) =>
+  list.map(([name, price, rents]) => ({
     kind: 'site',
-    name: names[offset],
+    name,
     amount: 0,
-    price: 100 + group * 20 + offset * 20,
+    price,
+    rents,
     group,
     district,
     color,
-    build: 50 + group * 10
+    build
+  }))
+)
+let next = 0
+export const board = Array.from({ length: 40 }, (_, i) => {
+  if (!special[i]) return sites[next++]
+  const [kind, name, amount = 0] = special[i]
+  return {
+    kind,
+    name,
+    amount,
+    price: kind === 'ferry' ? 200 : kind === 'utility' ? 150 : 0,
+    rents: [],
+    group: -1,
+    district: '',
+    color: '#236d75',
+    build: 0
   }
 })
 export const groups = districts.map((_, group) =>
   board.flatMap((b, i) => (b.group === group ? [i] : []))
 )
-export const complete = (lots, i) =>
-  lots[i].owner >= 0 &&
+// Owning every site in a district doubles bare rent, even if a neighbour is mortgaged.
+export const holds = (lots, i) =>
   board[i].kind === 'site' &&
-  groups[board[i].group].every((j) => lots[i].owner === lots[j].owner && !lots[j].mortgaged)
-export const payoff = (i) => Math.ceil((board[i].price * 55) / 100)
+  lots[i].owner >= 0 &&
+  groups[board[i].group].every((j) => lots[j].owner === lots[i].owner)
+export const buildable = (lots, i) =>
+  holds(lots, i) && groups[board[i].group].every((j) => !lots[j].mortgaged)
+export const mortgageValue = (i) => board[i].price / 2
+export const interest = (i) => Math.ceil(mortgageValue(i) / 10)
+export const payoff = (i) => mortgageValue(i) + interest(i)
+export const owned = (lots, i, kind) =>
+  lots.filter((l, j) => l.owner === lots[i].owner && board[j].kind === kind).length
 export function rent(lots, i, total = 7) {
-  const { kind, price } = board[i],
+  const { kind, price, rents } = board[i],
     { owner, mortgaged, level } = lots[i]
   if (!price || mortgaged) return 0
-  if (kind === 'site') return (price / 5) * [complete(lots, i) ? 2 : 1, 3, 5, 8, 12, 17][level]
-  const count =
-    owner < 0
-      ? 1
-      : lots.filter((l, j) => l.owner === owner && !l.mortgaged && board[j].kind === kind).length
-  return kind === 'ferry' ? 35 * count : total * (count === 2 ? 12 : 5)
+  if (kind === 'site') return rents[level] * (!level && holds(lots, i) ? 2 : 1)
+  const count = owner < 0 ? 1 : owned(lots, i, kind)
+  return kind === 'ferry' ? 25 * 2 ** (count - 1) : total * (count === 2 ? 10 : 4)
 }
+export const supply = (lots) => ({
+  houses: HOUSES - lots.reduce((n, l) => n + (l.level < 5 ? l.level : 0), 0),
+  hotels: HOTELS - lots.filter((l) => l.level === 5).length
+})
+export const worth = (lots, players, p) =>
+  lots.reduce(
+    (sum, l, i) =>
+      l.owner === p
+        ? sum + (l.mortgaged ? mortgageValue(i) : board[i].price) + l.level * board[i].build
+        : sum,
+    players[p].cash
+  )

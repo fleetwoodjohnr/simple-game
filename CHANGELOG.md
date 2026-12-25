@@ -1,3 +1,16 @@
+# Simple Games 0.3.0
+
+Chess arrives, and Harbor Exchange is rebuilt.
+
+- Harbor Exchange now plays by the classic property-trading rules: eight colour districts, ferry lines, utilities, houses, hotels, auctions, trades, mortgages and jail, with $1500 to start and $200 for passing Home Port.
+- A new 3D board with tumbling dice and boats that sail space by space. Title deeds open from any square, and the space bar rolls.
+- House rules: jackpot, double pay on Home Port, no auctions, no rent from jail, starting cash and round limits.
+- Chess against a person or a CPU, on a 3D or 2D board.
+- Learn chess: every piece, the special rules, strategy, openings, tactics and endgames, with moves to try.
+- Board games no longer ask you to pass the screen between turns, and stay visible when they end.
+
+**Harbor Exchange matches saved by 0.1.0 or 0.2.0 cannot be resumed.** Start a new match. Card game saves are unaffected.
+
 # Simple Games 0.2.0
 
 Harbor Exchange has a new, original 40-space board. Choose a boat, roll two dice and build up six waterfront districts. Visit the ferries, utilities and markets, or bid at auction. Trade sites, cash and release passes with other captains.

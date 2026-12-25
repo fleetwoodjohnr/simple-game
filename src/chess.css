@@ -1,0 +1,252 @@
+.flatboard {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  width: min(100%, calc(100vh - 170px), 760px);
+  min-width: 280px;
+  aspect-ratio: 1;
+  margin: auto;
+  border: 8px solid #5a3825;
+  border-radius: 8px;
+  container-type: inline-size;
+}
+.flatboard button {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.flatboard .pieceicon {
+  width: 84%;
+  height: 84%;
+  filter: drop-shadow(0 2px 2px #0006);
+}
+.flatboard .light {
+  background: #ecd9ae;
+}
+.flatboard .dark {
+  background: #a9754a;
+}
+.flatboard .last {
+  box-shadow: inset 0 0 0 100px #f7d04666;
+}
+.flatboard .check {
+  background: radial-gradient(circle, #e0342b 40%, #e0342b55 75%);
+}
+.flatboard .selected {
+  background: #39b98a;
+}
+.flatboard .target::after {
+  content: '';
+  position: absolute;
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background: #0f5a42cc;
+}
+.flatboard .capture {
+  box-shadow: inset 0 0 0 0.8cqw #146b4e;
+}
+.flatboard button:focus-visible {
+  outline-offset: -4px;
+  z-index: 1;
+}
+.flatboard i {
+  position: absolute;
+  font:
+    700 1.9cqw DM,
+    sans-serif;
+  color: #3d2a1a;
+}
+.flatboard .rank {
+  top: 3px;
+  left: 3px;
+}
+.flatboard .file {
+  bottom: 2px;
+  right: 4px;
+}
+.side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+}
+.side.current {
+  background: #f6e6c2;
+}
+.side small {
+  margin-left: auto;
+}
+.disc {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #3a2d2c;
+}
+.disc.w {
+  background: #fffaf0;
+}
+.disc.b {
+  background: #3a2d2c;
+}
+.taken {
+  flex-basis: 100%;
+  min-height: 22px;
+}
+.taken b {
+  font-size: 13px;
+  margin-left: 6px;
+}
+.manifest .status {
+  text-align: center;
+  font-weight: 750;
+  color: var(--ink);
+  margin: 10px 0;
+}
+.moves {
+  height: 190px;
+  overflow-y: auto;
+  margin: 10px 0;
+  padding: 8px 0 8px 40px;
+  border-block: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.moves li span {
+  display: inline-block;
+  width: 45%;
+  padding: 2px 0;
+}
+.moves li::marker {
+  color: var(--soft);
+}
+.promote .btn {
+  flex-direction: column;
+  gap: 2px;
+  text-transform: capitalize;
+  font-size: 13px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.match:has(.learn) {
+  max-width: 1850px;
+  padding: 14px 2.5vw 32px;
+}
+.learnbar {
+  margin-bottom: 12px;
+}
+.learnbar h1 {
+  font-size: clamp(24px, 2.3vw, 36px);
+}
+.learnbar .back {
+  color: var(--ivory);
+}
+.learn {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr) clamp(300px, 27vw, 400px);
+  gap: 1.6vw;
+  align-items: start;
+}
+.index {
+  padding: 14px;
+  max-height: calc(100vh - 170px);
+  overflow-y: auto;
+}
+.index h3 {
+  font-size: 16px;
+  margin: 14px 0 4px;
+}
+.index button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  font-weight: 500;
+  font-size: 14px;
+  padding: 6px 8px;
+  border-radius: 7px;
+}
+.index button:hover {
+  background: #efe8d6;
+}
+.index button[aria-current='true'] {
+  background: #f6e6c2;
+  font-weight: 750;
+}
+.lesson h2 {
+  font-size: 26px;
+}
+.lesson p {
+  font-size: 15px;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0;
+  gap: 4px;
+}
+.line button {
+  font-size: 14px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.line button.now {
+  background: #175744;
+  color: white;
+}
+.manifest .feedback {
+  min-height: 3.1em;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--ink);
+}
+.feedback.solved {
+  background: #dcecd2;
+  font-weight: 700;
+}
+.feedback.wrong {
+  background: #ffe1d6;
+}
+.feedback.hint {
+  background: #f6e6c2;
+}
+.lesson > .btn {
+  margin-top: 12px;
+}
+.lesson .tools {
+  flex-wrap: wrap;
+}
+.lesson .tools .btn {
+  width: auto;
+  flex: 1;
+}
+@media (max-width: 1150px) {
+  .learn {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  .index {
+    grid-column: 1/-1;
+    max-height: 190px;
+  }
+}
+@media (max-width: 980px) {
+  .learn {
+    grid-template-columns: 1fr;
+  }
+  .index {
+    order: 1;
+  }
+  .learnbar h1 {
+    font-size: 21px;
+  }
+}

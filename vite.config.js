@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite'
 export default defineConfig({
   build: {
+    // One offline bundle served from disk; Three.js is most of it.
+    chunkSizeWarningLimit: 1200,
     rolldownOptions: {
       onLog(level, log, forward) {
         if (

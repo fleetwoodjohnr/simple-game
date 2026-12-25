@@ -2,7 +2,7 @@
   "name": "simple-games",
   "productName": "Simple Games",
   "description": "Classic card and board games for one computer, with friends or CPUs.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "private": true,
   "author": "Simple Games contributors",
@@ -16,7 +16,7 @@
     "start": "npm run build && electron .",
     "dev": "npm run build && node server/cli.js",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test tests/rules.test.js tests/lobby.test.js tests/harbor.test.js tests/updates.test.js",
+    "test": "node --test tests/rules.test.js tests/lobby.test.js tests/harbor.test.js tests/chess.test.js tests/updates.test.js",
     "e2e": "node tests/e2e.js && node tests/harbor-browser.js",
     "dist": "npm run build && electron-builder --publish never",
     "simulate": "node scripts/simulate.js",
@@ -26,6 +26,7 @@
     "test:feed": "electron tests/feed.cjs"
   },
   "dependencies": {
+    "chess.js": "1.4.0",
     "electron-updater": "6.8.10",
     "ws": "^8.18.0"
   },
@@ -36,6 +37,7 @@
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
     "js-yaml": "4.3.3",
@@ -43,6 +45,7 @@
     "prettier": "3.10.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "three": "0.188.0",
     "typescript": "7.0.2",
     "vite": "8.4.3"
   },

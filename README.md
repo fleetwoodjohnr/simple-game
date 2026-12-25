@@ -10,27 +10,40 @@ An offline desktop collection for Linux, Windows and macOS. Play against CPUs, s
 |---|---|---|
 | Hearts | 4–6 | Avoid hearts and the queen of spades or shoot the moon. Play to 50 or 100. |
 | Spite & Malice | 2–6 | Clear a payoff pile of 10, 15 or 20 cards. Kings and jokers are wild. |
-| Harbor Exchange | 2–6 | Buy, auction, trade and improve waterfront businesses. Collect the pot and be the last solvent captain. |
+| Harbor Exchange | 2–6 | Buy, auction, trade and build on a waterfront property board. Be the last solvent captain. |
+| Chess | 2 | Checkmate the other king. Play a person or the CPU, or take the lessons. |
 
 Select the book next to a game for its rules. The times on the library tiles are estimates.
 
 ## Harbor Exchange
 
-![Harbor Exchange with four players, dice, an interactive harbor and the shared pot](docs/harbor.png)
+![Harbor Exchange on its 3D board with houses, hotels and boats](docs/harbor.png)
 
-Pick a boat in the lobby. Select any of the 40 spaces to see its rules, price, rent and occupants. The zoom buttons enlarge the map or fit it back into the window. Select a captain to inspect their portfolio.
+A property-trading game with the classic rules on an original harbor board: 40 spaces, eight colour districts, four ferry lines, two utilities, houses and hotels, auctions, trades, mortgages and jail. Each captain starts with $1500 and collects $200 for passing Home Port.
 
-Each captain starts with $900. Roll two dice, collect $90 for crossing Home Port and buy open sites or send them to auction. Build across complete districts, collect ferry and utility rent, and trade sites, cash and release passes. Set aside $6 in wages per site at the end of your turn. Sell levels or mortgage sites to cover a shortfall.
+Press **Roll dice** or the space bar. Select any space to see its title deed and to build, sell or mortgage. **Deeds** lists everything you own and **Trade** makes an offer. Drag the board to turn it, scroll to zoom, or switch to the top view. **All spaces** below the board lists every square for keyboard use.
 
-Doubles earn another roll. Three consecutive doubles send you to Port Jail. Use a pass, post a $50 bond, or try for doubles on up to three turns. After the third miss, pay the bond and move. A regular visit to jail is free.
+The host can set starting cash and a 20 or 40 round limit, and switch on house rules: a Free Anchorage jackpot, double pay for landing on Home Port, no auctions, and no rent from jailed owners.
 
-Harbor Fortune and Community Fund each have 16 original cards. Taxes and the amounts actually paid for fines and repairs feed a shared pot. Land on Free Anchorage to claim it. Rent, crew wages and jail bonds stay out of the pot.
+Two simplifications: only the player whose turn it is can propose a trade, and houses in short supply go to whoever builds first.
 
-The [movement report](docs/odds.md) includes the exact two-dice matrix and a simulation of one million turns with card moves, doubles and detention. Hard CPUs use the observed landing frequencies to value sites.
+The [movement report](docs/odds.md) includes the exact two-dice matrix and a simulation of one million turns. Hard CPUs use the landing frequencies to value sites.
+
+## Chess
+
+![Chess against the CPU on a 3D board](docs/chess.png)
+
+Play a friend on one screen or in two windows, or play the CPU on Easy, Standard or Hard. All the rules are enforced, including castling, en passant, promotion, repetition and the fifty-move rule. You can resign or offer a draw, turn the board, and switch to a flat 2D board that works from the keyboard. The CPU is a casual opponent, not a tournament engine.
+
+## Learn chess
+
+![A knight lesson on the 3D board](docs/learn.png)
+
+Choose **Learn chess** on the library tile. Lessons cover the board, each piece, special rules, strategy, six openings, tactics puzzles and basic endgames. Your progress is kept on this computer.
 
 ## Desktop updates
 
-**Install 0.2.0 manually if you have 0.1.0.** Existing 24-space saves use the original rules until the match ends. Rematches and new games use the new board.
+**Install manually if you have 0.1.0.** Harbor Exchange matches saved by 0.1.0 or 0.2.0 cannot be resumed in 0.3.0, because the board and rules changed. Start a new match. Hearts and Spite & Malice saves carry over.
 
 The desktop app checks [GitHub Releases](https://github.com/fleetwoodjohnr/simple-game/releases/latest) daily for stable updates. Open **Updates** using the library gear to see the installed version, check now, view progress or turn off automatic checks. Windows and Linux verify the download and install when you quit. A DEB or RPM update may require an administrator prompt. On macOS, use **Downloads** to install the new DMG manually. Builds have no publisher certificate or Apple notarization.
 
@@ -39,7 +52,7 @@ Playing works offline. Update checks need internet access. Browser guests have n
 ## Playing together
 
 1. Choose **Play**. The lobby fills the minimum seats with Standard CPUs. Pick Easy, Standard or Hard separately for each opponent.
-2. For one screen, change a CPU to **Local** or choose **Add player**. Name the players. Each person reveals their hand after a handoff.
+2. For one screen, change a CPU to **Local** or choose **Add player**. Name the players. In the card games each person reveals their hand after a handoff.
 3. For separate windows, expand **Invite another window** and choose **Open player window**. Set the guest name in the upper right and choose **Join table**. Guests replace a CPU first. Add more CPUs if desired.
 4. Choose **Start game**. Everyone can see the table. Only the controlling window receives a private hand. Keep other windows out of sight on a shared display.
 
@@ -57,6 +70,7 @@ Use Node.js 24 and npm. Run `npm ci` and then `npm start` for Electron. For brow
 
 - `npm test` checks rules, private views, handoffs, reconnection and persistence.
 - `npm run odds` regenerates the two matrices, movement report and CPU visit data. `npm run balance` plays 10,000 seeded Harbor Exchange matches for two to six seats.
+- `server/engine.js` is the chess CPU. `npm test` checks its move generator against published node counts and plays every lesson position.
 - `xvfb-run -a npm run test:feed` checks corrupt and valid downloads and installation on quit using a temporary Linux AppImage fixture.
 - `npm run simulate -- 10` runs 10 complete CPU matches per combination of game, seats, options and difficulty profile.
 - `npm run build`, `npx playwright install chromium --only-shell` and `npm run e2e` exercise the browser interface.
@@ -69,6 +83,6 @@ Push the version change and changelog to main. The build workflow runs tests, pa
 
 ## Design and credits
 
-React renders the catalog, lobby and tables. The local server resolves actions and sends a separate WebSocket snapshot to each window. Each game implements creation, restoration, public and private views, legal turns, CPU decisions and results. The game state is serialized as JSON after every accepted action.
+React renders the catalog, lobby and tables. [Three.js](https://threejs.org) draws the 3D boards and [chess.js](https://github.com/jhlywa/chess.js) referees chess; their licences are in resources. The local server resolves actions and sends a separate WebSocket snapshot to each window. Each game implements creation, restoration, public and private views, legal turns, CPU decisions and results. The game state is serialized as JSON after every accepted action.
 
-The Hearts and Spite & Malice engines, card utilities, CPU helpers, and parts of the lobby, save, reconnect and simulation logic were adapted from [Party Station](https://github.com/fleetwoodjohnr/party-station). See [its MIT notice](LICENSE.party-station). Harbor Exchange is an original game. Fraunces and DM Sans are bundled locally under their SIL Open Font Licenses in resources. Simple Games is [MIT licensed](LICENSE).
+The Hearts and Spite & Malice engines, card utilities, CPU helpers, and parts of the lobby, save, reconnect and simulation logic were adapted from [Party Station](https://github.com/fleetwoodjohnr/party-station). See [its MIT notice](LICENSE.party-station). Harbor Exchange uses the familiar property-trading mechanics with its own name, board, cards and art. Fraunces and DM Sans are bundled locally under their SIL Open Font Licenses in resources. Simple Games is [MIT licensed](LICENSE).

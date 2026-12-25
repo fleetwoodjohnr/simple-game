@@ -3,40 +3,45 @@ import { board, JAIL } from './board.js'
 const card = (title, description, action, value = 0) => ({ title, description, action, value })
 export const decks = {
   fortune: [
-    card('Following wind', 'Sail four spaces ahead.', 'move', 4),
-    card('Fog bank', 'Backtrack three spaces.', 'move', -3),
-    card('Night crossing', 'Take the next ferry landing.', 'nearest', 'ferry'),
-    card('Tugboat escort', 'Return directly to Home Port and collect your cargo payment.', 'home'),
-    card('Salvage rights', 'A diver recovers a lost anchor. Collect $100.', 'credit', 100),
-    card('Pearl diver', 'Sell a rare pearl for $75.', 'credit', 75),
-    card('Broken mast', 'Pay a $60 safety penalty into the pot.', 'fine', 60),
-    card('Oil spill', 'Pay $90 for the cleanup.', 'fine', 90),
-    card('Harbor pilot', 'Pilot a freighter in for $45.', 'credit', 45),
-    card('Missing manifest', 'Report directly to Port Jail.', 'jail'),
+    card('Crown charter', 'Sail to Crown Harbor.', 'to', 39),
+    card('Tugboat escort', 'Sail to Home Port and collect your salary.', 'to', 0),
+    card('Festival night', 'Sail to West Pier. Collect your salary if you pass Home Port.', 'to', 24),
+    card('Sunrise run', 'Sail to Daybreak Quay. Collect your salary if you pass Home Port.', 'to', 11),
+    card('Night crossing', 'Sail to the next ferry line. Pay its owner double.', 'nearest', 'ferry'),
+    card('Express crossing', 'Sail to the next ferry line. Pay its owner double.', 'nearest', 'ferry'),
+    card(
+      'Meter reading',
+      'Sail to the next utility. Pay its owner 10× a fresh dice throw.',
+      'nearest',
+      'utility'
+    ),
+    card('Cargo dividend', 'Collect $50.', 'credit', 50),
     card('Coastguard pass', 'Keep this pass to leave jail or trade it.', 'pass'),
-    card('Hull inspection', 'Pay $15 per building level into the pot.', 'repairs', 15),
-    card('Drifting cargo', 'Sail back to the previous dock.', 'move', -1),
-    card('Reef rescue', 'Earn $65 helping a stranded crew.', 'credit', 65),
-    card('Customs check', 'Pay a $45 customs penalty.', 'fine', 45),
-    card('Shore leave', 'Visit the next cargo market.', 'nearest', 'market')
+    card('Fog bank', 'Drift back three spaces.', 'move', -3),
+    card('Missing manifest', 'Go straight to Port Jail.', 'jail'),
+    card('Hull inspection', 'Pay $25 per house and $100 per hotel.', 'repairs', [25, 100]),
+    card('Speeding in the channel', 'Pay a $15 fine.', 'fine', 15),
+    card('Reef excursion', 'Sail to the Reef Line. Collect your salary if you pass Home Port.', 'to', 5),
+    card('Harbormaster', 'You are elected. Pay every other captain $50.', 'payEach', 50),
+    card('Loan matures', 'Your pier loan pays out $150.', 'credit', 150)
   ],
   fund: [
-    card('Library fundraiser', 'Contribute $40 to the community pot.', 'fine', 40),
-    card('Harbor festival', 'Your stall earns $70.', 'credit', 70),
-    card('Storm damage', 'Pay $20 per building level for seawall repairs.', 'repairs', 20),
+    card('Tugboat escort', 'Sail to Home Port and collect your salary.', 'to', 0),
+    card('Ledger error', 'The bank owes you $200.', 'credit', 200),
+    card('Ship’s surgeon', 'Pay a $50 fee.', 'fine', 50),
+    card('Share sale', 'Collect $50.', 'credit', 50),
     card('Civic waiver', 'Keep this pass to leave jail or trade it.', 'pass'),
     card('Pier code violation', 'Go straight to Port Jail.', 'jail'),
-    card('Founders’ prize', 'The council awards you $95.', 'credit', 95),
-    card('Harbor cleanup', 'Pay a $55 litter penalty.', 'fine', 55),
-    card('Grand parade', 'Join the next ferry landing.', 'nearest', 'ferry'),
-    card('Safe harbor', 'Sail to Free Anchorage and collect the pot.', 'anchor'),
-    card('New charts', 'Advance two spaces.', 'move', 2),
-    card('Lifeboat donation', 'Pay $35 into the community pot.', 'fine', 35),
-    card('Waterfront insurance', 'Your claim pays $85.', 'credit', 85),
-    card('Open studios', 'Local artists pay you $50.', 'credit', 50),
-    card('Night watch', 'Pay $75 for an unlit pier.', 'fine', 75),
-    card('School regatta', 'Your crew earns $30.', 'credit', 30),
-    card('Old harbor trail', 'Sail back five spaces.', 'move', -5)
+    card('Holiday fund matures', 'Collect $100.', 'credit', 100),
+    card('Duty refund', 'Collect $20.', 'credit', 20),
+    card('Launch day', 'Collect $10 from every other captain.', 'collectEach', 10),
+    card('Waterfront insurance', 'Your claim pays $100.', 'credit', 100),
+    card('Infirmary bill', 'Pay $100.', 'fine', 100),
+    card('Navigation school', 'Pay $50 in fees.', 'fine', 50),
+    card('Pilot’s fee', 'Collect $25 for guiding a freighter.', 'credit', 25),
+    card('Seawall repairs', 'Pay $40 per house and $115 per hotel.', 'repairs', [40, 115]),
+    card('Regatta runner-up', 'Collect $10.', 'credit', 10),
+    card('Old captain’s will', 'You inherit $100.', 'credit', 100)
   ]
 }
 
@@ -73,9 +78,10 @@ export function detain(s) {
   p.jail = 1
   s.doubles = 0
 }
+export const die = (random) => 1 + Math.floor(random() * 6)
 export function rollDice(s, random) {
-  const a = 1 + Math.floor(random() * 6),
-    b = 1 + Math.floor(random() * 6)
+  const a = die(random),
+    b = die(random)
   s.dice = [a, b]
   s.rollId++
   const p = s.players[s.turn]
@@ -108,9 +114,8 @@ export function draw(s, key) {
   return { key, index, ...event }
 }
 export function distance(pos, event) {
-  if (event.action === 'home') return 40 - pos
-  if (event.action === 'anchor') return (20 - pos + 40) % 40
   if (event.action === 'move') return event.value
+  if (event.action === 'to') return (event.value - pos + 40) % 40
   if (event.action === 'nearest') {
     let d = 1
     while (board[(pos + d) % 40].kind !== event.value) d++

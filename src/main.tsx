@@ -14,7 +14,8 @@ import {
   UserRound,
   BookOpen,
   ArrowUpRight,
-  Trophy
+  Trophy,
+  GraduationCap
 } from 'lucide-react'
 import { Art } from './Art'
 import { useTable, sound } from './net'
@@ -23,19 +24,21 @@ import { UpdateSettings } from './Updates'
 import { Lobby } from './Lobby'
 import { Hearts, Spite } from './Cards'
 import { Harbor } from './Harbor'
-import { LegacyHarbor } from './LegacyHarbor'
-import type { PortProps, GameProps } from './types'
+import { ChessGame } from './Chess'
+import { Learn } from './Learn'
+import type { PortProps, ChessProps } from './types'
 import type { Send, State, Meta } from './types'
 import './style.css'
 import './games.css'
 
-const duration = { hearts: '20–40 min', spite: '15–30 min', harbor: '30–60 min' }
+const duration = { hearts: '20–40 min', spite: '15–30 min', harbor: '30–90 min', chess: '10–40 min' }
 type Popup = { kind: 'player' | 'invite' | 'exit' } | { kind: 'rules' | 'replace'; meta: Meta }
 function App() {
   const { state: s, send, error } = useTable()
   const [name, rename] = useState(() => sessionStorage.getItem('name') || 'Player 1')
   const [muted, mute] = useState(() => localStorage.getItem('silent') === 'yes')
   const [popup, show] = useState<Popup>()
+  const [learning, learn] = useState(false)
   const close = () => show(undefined)
   const myTurn = s?.awaiting?.includes(s.you)
   useEffect(() => {
@@ -56,6 +59,9 @@ function App() {
   const help = () => meta && show({ kind: 'rules', meta })
   const home = s?.phase === 'home'
   const playing = s?.phase === 'game'
+  // Board games stay on screen when they finish, so everyone can see how it ended.
+  const boardGame = s?.id === 'harbor' || s?.id === 'chess'
+  const finished = s?.phase === 'over' && s.result
   return (
     <div
       className="app"
@@ -71,12 +77,12 @@ function App() {
           </div>
           <nav className="row">
             {home && window.updates && <UpdateSettings />}
-            {playing && (
+            {(playing || (finished && boardGame)) && (
               <>
                 <button aria-label="Game rules" className="icon" onClick={help}>
                   <BookOpen size={21} />
                 </button>
-                {s.host && (
+                {s!.host && playing && (
                   <button className="row exit" onClick={() => show({ kind: 'exit' })}>
                     <Save size={17} /> Save &amp; exit
                   </button>
@@ -125,7 +131,17 @@ function App() {
           Host disconnected. <button onClick={() => send({ t: 'recover' })}>Return to library</button>
         </div>
       )}
-      {s && home && (
+      {s && home && learning && (
+        <Learn
+          back={() => learn(false)}
+          play={() => {
+            learn(false)
+            if (s.saves.chess) show({ kind: 'replace', meta: s.catalog.find((g) => g.id === 'chess')! })
+            else send({ t: 'open', id: 'chess', name })
+          }}
+        />
+      )}
+      {s && home && !learning && (
         <main className="library frame">
           <div className="heading">
             <i />
@@ -147,7 +163,10 @@ function App() {
                     <div className="facts row">
                       <span>
                         <UsersRound />
-                        {g.minPlayers}–{g.maxPlayers} players
+                        {g.minPlayers === g.maxPlayers
+                          ? g.maxPlayers
+                          : g.minPlayers + '–' + g.maxPlayers}{' '}
+                        players
                       </span>
                       <i />
                       <span>
@@ -183,6 +202,12 @@ function App() {
                       )}
                       <RulesButton name={g.name} open={() => show({ kind: 'rules', meta: g })} />
                     </div>
+                    {g.id === 'chess' && (
+                      <button className="btn learnlink" onClick={() => learn(true)}>
+                        <GraduationCap size={18} />
+                        Learn chess
+                      </button>
+                    )}
                   </div>
                 </article>
               )
@@ -200,34 +225,58 @@ function App() {
       {s && s.phase === 'lobby' && meta && (
         <Lobby s={s} send={send} meta={meta} help={help} name={name} />
       )}
-      {s && playing && (
+      {s && (playing || (finished && boardGame)) && (
         <main className="match">
           <Replacements s={s} send={send} />
+          {finished && (
+            <section className="result panel row spread">
+              <Trophy size={30} />
+              <div>
+                <h2>{s.result!.title}</h2>
+                {s.result!.lines.map((l) => (
+                  <small key={l}>{l}</small>
+                ))}
+              </div>
+              {s.host ? (
+                <div className="row">
+                  <button className="btn primary" onClick={() => send({ t: 'rematch' })}>
+                    <RotateCcw size={18} />
+                    Rematch
+                  </button>
+                  <button className="btn" onClick={() => send({ t: 'close' })}>
+                    Library
+                  </button>
+                </div>
+              ) : (
+                <small>Waiting for the host</small>
+              )}
+            </section>
+          )}
           {s.handoff ? (
             <section className="handoff panel pad center">
               <UsersRound size={38} />
               <h1>Pass to {s.seats[s.you].name}</h1>
               <p>Only the next player should look at the screen.</p>
               <button className="btn primary" onClick={() => send({ t: 'reveal', seat: s.you })}>
-                {s.id === 'harbor' ? 'Take turn' : 'Reveal hand'}
+                Reveal hand
               </button>
             </section>
           ) : s.id === 'hearts' ? (
             <Hearts s={s} act={turn} />
           ) : s.id === 'spite' ? (
             <Spite s={s} act={turn} />
-          ) : s.pub.edition === 2 ? (
-            <Harbor s={s as PortProps['s']} act={turn} />
+          ) : s.id === 'chess' ? (
+            <ChessGame s={s as ChessProps['s']} act={turn} />
           ) : (
-            <LegacyHarbor s={s as GameProps<'harbor'>['s']} act={turn} />
+            <Harbor s={s as PortProps['s']} act={turn} />
           )}
         </main>
       )}
-      {s && s.phase === 'over' && s.result && (
+      {s && finished && !boardGame && (
         <main className="handoff panel pad center">
           <Trophy size={44} />
-          <h1>{s.result.title}</h1>
-          {s.result.lines.map((l) => (
+          <h1>{s.result!.title}</h1>
+          {s.result!.lines.map((l) => (
             <p key={l}>{l}</p>
           ))}
           {s.host ? (
@@ -248,7 +297,7 @@ function App() {
       )}
       {popup?.kind === 'rules' && (
         <Modal title={popup.meta.name} close={close}>
-          <Rules id={popup.meta.id} classic={s?.classic} />
+          <Rules id={popup.meta.id} />
         </Modal>
       )}
       {popup?.kind === 'invite' && (

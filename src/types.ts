@@ -1,4 +1,4 @@
-export type Id = 'hearts' | 'spite' | 'harbor'
+export type Id = 'hearts' | 'spite' | 'harbor' | 'chess'
 export type Meta = {
   id: Id
   name: string
@@ -22,7 +22,6 @@ type Session = {
   revision: number
   host: boolean
   hostOnline: boolean
-  classic: boolean
   resume: boolean
   options: Record<string, number>
   seats: Seat[]
@@ -71,21 +70,6 @@ type Spite = {
     handCounts: number[]
   }
 }
-export type PortState = {
-  edition?: undefined
-  round: number
-  turn: number
-  die: number
-  phase: string
-  traded: boolean
-  log: string[]
-  lots: { owner: number; level: number }[]
-  players: { cash: number; pos: number; out: boolean }[]
-  auction?: { bidder: number; high: number; next: number }
-  trade?: { to: number; give: number; want: number; cash: number }
-  debt?: { amount: number; to: number }
-}
-type Harbor = { id: 'harbor'; pub: PortState; priv?: { upgrades: number[] } }
 export type Offer = {
   to: number
   give: number[]
@@ -101,24 +85,49 @@ export type Estate = {
   demolish: number[]
   transfer: number[]
 }
-export type Voyage = Omit<PortState, 'edition' | 'players' | 'die' | 'debt' | 'trade' | 'lots'> & {
-  edition: 2
+export type Voyage = {
+  edition: 3
+  rules: {
+    cash: number
+    rounds: number
+    jackpot: number
+    doubleStart: number
+    noAuction: number
+    jailNoRent: number
+  }
+  round: number
+  turn: number
+  phase: string
+  log: string[]
   dice: [number, number]
   doubles: number
   rollId: number
   pot: number
   players: { cash: number; out: boolean; pos: number; passes: string[]; token: number; jail: number }[]
   lots: { owner: number; level: number; mortgaged: boolean }[]
-  debt?: { amount: number; reason: string; to: string | number }
-  trade?: Offer
+  auction?: { site: number; bidder: number; high: number; price: number }
+  debts: { payer: number; amount: number; reason: string; to: string | number }[]
+  trade?: Offer & { from: number; givePass: string | null; wantPass: string | null }
   motion: { id: number; seat: number; start: number; steps: number }
   event?: { key: string; title: string; description: string; action: string }
   winPot?: { id: number; seat: number; amount: number }
 }
 export type PortProps = { s: Session & { id: 'harbor'; pub: Voyage; priv?: Estate }; act: Send }
-export type State = Session & (Hearts | Spite | Harbor | PortProps['s'])
+export type Match = {
+  fen: string
+  white: number
+  turn: number
+  check: boolean
+  offer: boolean
+  history: string[]
+  last: { from: string; to: string } | null
+  captured: string[]
+  ending: { winner: number | null; reason: string } | null
+}
+export type ChessProps = { s: Session & { id: 'chess'; pub: Match; priv?: object }; act: Send }
+export type State = Session & (Hearts | Spite | PortProps['s'] | ChessProps['s'])
 export type GameProps<I extends Id> = {
-  s: Extract<Session & (Hearts | Spite | Harbor), { id: I }>
+  s: Extract<Session & (Hearts | Spite), { id: I }>
   act: Send
 }
 export type Send = (m: { t: string; [k: string]: unknown }) => void

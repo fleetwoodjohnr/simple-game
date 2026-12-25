@@ -13,7 +13,7 @@ for (let n = 2; n <= 6; n++) {
       let g = create(config),
         step = 0
       while (!g.over()) {
-        if (++step > 20000)
+        if (++step > 60000)
           throw Error(
             'Stall ' + JSON.stringify({ n, level, run, round: g.state.round, players: g.state.players })
           )

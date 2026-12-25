@@ -25,12 +25,7 @@ export function saves(dir) {
       if (game.over() || (!game.awaiting().length && game.pending?.() == null))
         throw Error('Invalid phase')
       const view = game.pub()
-      if (
-        id === 'harbor' &&
-        (!view.lots ||
-          view.lots.length !== (view.edition === 2 ? 40 : 24) ||
-          view.players.length !== data.seats.length)
-      )
+      if (id === 'harbor' && (view.lots?.length !== 40 || view.players.length !== data.seats.length))
         throw Error('Incomplete board')
       data.seats.forEach((_, i) => game.priv(i))
       cache.set(id, data)

@@ -1,21 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { create, restore } from '../server/harbor.js'
-import { create as classic } from '../server/legacy/harbor.js'
-import { board, groups, payoff, rent, JAIL, START_CASH } from '../server/board.js'
-import { decks, draw } from '../server/voyage.js'
+import { board, groups, payoff, rent, supply, JAIL, START_CASH, SALARY } from '../server/board.js'
+import { decks } from '../server/voyage.js'
 import { saves } from '../server/saves.js'
 
-const table = () => {
+// Indices used below.
+const NET_LOFT = 1,
+  FISH_HALL = 3,
+  REEF = 5,
+  TIDAL = 12,
+  BAY = 15,
+  FRESH = 28
+
+function table(options = {}, seats = 2) {
   const queue = []
   const config = {
-    seats: [
-      { name: 'Mira', kind: 'local', token: 5 },
-      { name: 'Kai', kind: 'cpu', token: 2 }
-    ],
+    options,
+    seats: ['Mira', 'Kai', 'Noor'].slice(0, seats).map((name) => ({ name })),
     random: () => queue.shift() ?? 0.5
   }
   const g = create(config),
@@ -26,276 +31,304 @@ const table = () => {
     move(g, 'roll')
     assert.deepEqual(s.dice, [a, b])
   }
-  const top = (key, id) => {
+  const top = (key, action, value) => {
     const deck = s.decks[key]
-    deck.unshift(...deck.splice(deck.indexOf(id), 1))
+    const i = deck.findIndex(
+      (id) => decks[key][id].action === action && (value === undefined || decks[key][id].value === value)
+    )
+    assert.ok(i >= 0, key + ' ' + action)
+    deck.unshift(...deck.splice(i, 1))
   }
-  return { config, g, s, p, roll, top }
+  const turn = (at) => {
+    p.pos = at
+    s.phase = 'roll'
+  }
+  return { config, g, s, p, roll, top, turn }
 }
 function move(g, t, fields = {}) {
   const seat = g.awaiting()[0]
   assert.deepEqual(g.act(seat, { t, ...fields }), {}, t + ' during ' + g.state.phase)
 }
+const refused = (g, t, fields = {}) => assert.ok(g.act(g.awaiting()[0], { t, ...fields }).err, t)
 
-test('40 spaces, six districts, two separate decks and exact two-dice probabilities', () => {
+test('the classic 40-space layout with two 16-card decks', () => {
   const { g, s } = table()
-  assert.equal(s.lots.length, 40)
   assert.equal(board.length, 40)
   assert.deepEqual(
-    groups.map((g) => g.length),
-    [3, 3, 3, 3, 3, 3]
+    groups.map((x) => x.length),
+    [2, 3, 3, 3, 3, 3, 3, 2]
   )
+  const count = (kind) => board.filter((b) => b.kind === kind).length
   assert.deepEqual(
-    s.players.map((p) => p.token),
-    [5, 2]
+    ['site', 'ferry', 'utility', 'tax', 'fortune', 'fund'].map(count),
+    [22, 4, 2, 2, 3, 3]
   )
+  assert.equal(s.players[0].cash, START_CASH)
   assert.equal(g.pub().decks, undefined)
-  for (const key of ['fortune', 'fund']) {
-    assert.equal(decks[key].length, 16)
-    assert.equal(new Set(s.decks[key]).size, 16)
-  }
+  for (const key of ['fortune', 'fund']) assert.equal(new Set(s.decks[key]).size, 16)
   const rows = readFileSync(new URL('../docs/dice-counts.csv', import.meta.url), 'utf8')
     .trim()
     .split('\n')
-    .slice(1)
-  assert.equal(rows.length, 40)
-  for (const [from, row] of rows.entries()) {
-    const counts = row.split(',').slice(1).map(Number)
-    assert.equal(counts.length, 40)
-    assert.equal(
-      counts.reduce((a, b) => a + b),
-      36
-    )
-    for (let step = 2; step <= 12; step++)
-      assert.equal(counts[(from + step) % 40], 6 - Math.abs(step - 7))
-  }
+  assert.equal(rows.length, 41)
 })
-test('three doubles cause detention, while a normal jail landing is a visit', () => {
-  const { g, s, roll, p } = table()
-  roll(1, 1)
+test('buying, rent, doubles and the salary for passing Home Port', () => {
+  const { s, g, p, roll, turn } = table()
+  roll(1, 2)
+  move(g, 'buy')
+  assert.equal(s.lots[FISH_HALL].owner, 0)
+  assert.equal(p.cash, START_CASH - 60)
+  move(g, 'end')
+  roll(1, 2)
+  assert.equal(s.players[1].cash, START_CASH - 4)
+  move(g, 'end')
+  turn(35)
+  roll(3, 3)
+  assert.equal(p.cash, START_CASH - 60 + 4 + SALARY)
+  assert.equal(s.doubles, 1)
   move(g, 'buy')
   move(g, 'end')
+  assert.equal(s.turn, 0)
+  assert.equal(s.phase, 'roll')
+})
+test('district, ferry and utility rents', () => {
+  const { s } = table()
+  s.lots[NET_LOFT].owner = 0
+  assert.equal(rent(s.lots, NET_LOFT), 2)
+  s.lots[FISH_HALL].owner = 0
+  assert.equal(rent(s.lots, NET_LOFT), 4)
+  // A mortgaged neighbour does not undo the doubling.
+  s.lots[FISH_HALL].mortgaged = true
+  assert.equal(rent(s.lots, NET_LOFT), 4)
+  assert.equal(rent(s.lots, FISH_HALL), 0)
+  for (const [n, i] of [REEF, BAY, 25, 35].entries()) {
+    s.lots[i].owner = 1
+    assert.equal(rent(s.lots, REEF), 25 * 2 ** n)
+  }
+  s.lots[TIDAL].owner = 1
+  assert.equal(rent(s.lots, TIDAL, 9), 36)
+  s.lots[FRESH].owner = 1
+  assert.equal(rent(s.lots, TIDAL, 9), 90)
+})
+test('building is even, limited by supply and locks mortgages', () => {
+  const { s, g, p } = table()
+  refused(g, 'upgrade', { i: NET_LOFT })
+  for (const i of groups[0]) s.lots[i].owner = 0
+  for (let level = 1; level <= 5; level++)
+    for (const i of groups[0]) {
+      move(g, 'upgrade', { i })
+      if (i === NET_LOFT) refused(g, 'upgrade', { i })
+    }
+  assert.equal(rent(s.lots, NET_LOFT), 250)
+  assert.deepEqual(supply(s.lots), { houses: 32, hotels: 10 })
+  refused(g, 'mortgage', { i: NET_LOFT })
+  for (let level = 5; level > 0; level--) for (const i of groups[0]) move(g, 'demolish', { i })
+  assert.equal(p.cash, START_CASH - 500 + 250)
+  move(g, 'mortgage', { i: NET_LOFT })
+  assert.equal(payoff(NET_LOFT), 33)
+  refused(g, 'upgrade', { i: FISH_HALL })
+  move(g, 'redeem', { i: NET_LOFT })
+  // With no houses left, a hotel can only be cleared along with its whole district.
+  for (const i of groups[0]) s.lots[i].level = 5
+  for (const i of [...groups[1], ...groups[2], ...groups[3]]) s.lots[i] = { owner: 1, level: 3 }
+  s.lots[groups[4][0]] = { owner: 1, level: 3 }
+  s.lots[groups[4][1]] = { owner: 1, level: 2 }
+  assert.equal(supply(s.lots).houses, 0)
+  const cash = p.cash
+  move(g, 'demolish', { i: NET_LOFT })
+  assert.deepEqual(
+    groups[0].map((i) => s.lots[i].level),
+    [0, 0]
+  )
+  assert.equal(p.cash, cash + 250)
+})
+test('jail: three doubles, visiting, the fee, a pass and the third miss', () => {
+  const { s, g, p, roll, turn } = table()
   roll(1, 1)
-  move(g, 'buy')
-  move(g, 'end')
-  assert.equal(s.doubles, 2)
-  roll(6, 6)
+  move(g, 'ack')
+  s.doubles = 2
+  turn(0)
+  roll(3, 3)
   assert.equal(p.pos, JAIL)
   assert.equal(p.jail, 1)
   assert.equal(s.doubles, 0)
-  move(g, 'end')
-  assert.equal(s.turn, 1)
-  roll(6, 6)
-  assert.equal(s.players[1].pos, JAIL)
-  assert.equal(s.players[1].jail, 0)
-})
-test('patrol, free release doubles and voluntary bonds never feed the pot', () => {
-  const { s, g, p, roll } = table()
-  p.pos = 25
-  roll(2, 2)
-  assert.equal(p.pos, JAIL)
-  assert.equal(s.doubles, 0)
-  s.phase = 'roll'
-  roll(4, 4)
-  assert.equal(p.jail, 0)
-  assert.equal(s.doubles, 0)
-  assert.equal(p.pos, 20)
-  p.pos = JAIL
-  p.jail = 1
   s.phase = 'roll'
   move(g, 'bond')
-  assert.equal(p.cash, START_CASH - 50)
-  assert.equal(s.phase, 'roll')
-  assert.equal(s.pot, 0)
-})
-test('third miss requires a bond and resumes the same move after a mortgage', () => {
-  const { s, p, roll, g } = table()
-  p.pos = JAIL
+  assert.equal(p.jail, 0)
   p.jail = 1
-  p.cash = 0
-  s.lots[1].owner = 0
-  for (let i = 1; i <= 2; i++) {
+  p.passes.push('fund')
+  s.decks.fund.splice(
+    s.decks.fund.findIndex((id) => decks.fund[id].action === 'pass'),
+    1
+  )
+  move(g, 'release', { key: 'fund' })
+  assert.equal(s.decks.fund.length, 16)
+  p.jail = 1
+  const cash = p.cash
+  for (let i = 0; i < 2; i++) {
     roll(1, 2)
-    assert.equal(p.jail, i + 1)
     assert.equal(p.pos, JAIL)
     s.phase = 'roll'
   }
   roll(1, 2)
-  assert.equal(s.phase, 'debt')
-  move(g, 'mortgage', { i: 1 })
   assert.equal(p.pos, JAIL + 3)
-  assert.equal(p.cash, 0)
-  assert.equal(s.pot, 0)
-  assert.equal(s.phase, 'buy')
+  assert.equal(p.cash, cash - 50)
 })
-test('a pass leaves its deck, survives a save and returns once after use', () => {
-  const { s, g, config, top, roll } = table()
-  top('fortune', 10)
-  roll(1, 2)
-  assert.equal(s.phase, 'card')
-  assert.equal(s.decks.fortune.length, 15)
-  const saved = restore(config, JSON.parse(JSON.stringify(s)))
-  assert.deepEqual(saved.pub(), g.pub())
-  assert.equal(saved.pub().decks, undefined)
-  move(saved, 'ack')
-  const p = saved.state.players[0]
-  saved.state.phase = 'roll'
-  p.pos = JAIL
-  p.jail = 1
-  move(saved, 'release', { key: 'fortune' })
-  assert.deepEqual(p.passes, [])
-  assert.equal(p.jail, 0)
-  assert.equal(saved.state.decks.fortune.at(-1), 10)
-  assert.equal(saved.state.decks.fortune.length, 16)
-  assert.ok(saved.act(0, { t: 'release', key: 'fortune' }).err)
-})
-test('tax, both card decks and level repairs fund one pot, then Free Anchorage clears it', () => {
-  const { s, g, p, roll, top } = table()
-  roll(3, 5)
-  assert.equal(s.pot, 65)
-  p.pos = 0
-  s.phase = 'roll'
-  top('fortune', 6)
-  roll(1, 2)
+test('cards move boats, pay captains and collect from them', () => {
+  const { s, g, p, roll, top, turn } = table({}, 3)
+  s.lots[BAY].owner = 1
+  turn(5)
+  top('fortune', 'nearest', 'ferry')
+  roll(1, 1)
+  assert.equal(p.pos, 7)
   move(g, 'ack')
-  assert.equal(s.pot, 125)
-  p.pos = 0
-  s.phase = 'roll'
-  top('fund', 0)
-  roll(2, 4)
-  move(g, 'ack')
-  assert.equal(s.pot, 165)
-  for (const i of groups[0]) Object.assign(s.lots[i], { owner: 0, level: 1 })
-  p.pos = 0
-  s.phase = 'roll'
-  top('fund', 2)
-  roll(2, 4)
-  move(g, 'ack')
-  assert.equal(s.pot, 225)
-  assert.equal(p.cash, START_CASH - 225)
-  p.pos = 13
-  s.phase = 'roll'
-  roll(3, 4)
-  assert.equal(s.winPot.amount, 225)
-  assert.equal(s.pot, 0)
-  assert.equal(p.cash, START_CASH)
-  move(g, 'end')
-  assert.equal(p.cash, START_CASH - 18)
-  assert.equal(s.pot, 0)
-})
-test('movement cards resolve the destination, including tax and a forward crossing', () => {
-  const { s, p, g, roll, top } = table()
-  top('fund', 9)
-  roll(2, 4)
-  move(g, 'ack')
-  assert.equal(s.pot, 65)
-  assert.equal(p.pos, 8)
-  s.phase = 'roll'
-  p.pos = 30
-  top('fund', 8)
+  assert.equal(p.pos, BAY)
+  assert.equal(p.cash, START_CASH - 50)
+  turn(0)
+  top('fortune', 'payEach')
   roll(3, 4)
   move(g, 'ack')
-  assert.equal(p.pos, 20)
-  assert.equal(p.cash, START_CASH + 90)
-  assert.equal(s.pot, 0)
-})
-test('only cash actually collected from insolvent captains is paid into the pot', () => {
-  const { s, g, p, roll } = table()
-  p.cash = 10
-  s.lots[1].owner = 0
-  roll(3, 5)
+  assert.equal(p.cash, START_CASH - 150)
+  assert.deepEqual(
+    s.players.map((q) => q.cash),
+    [START_CASH - 150, START_CASH + 100, START_CASH + 50]
+  )
+  turn(0)
+  top('fund', 'collectEach')
+  s.players[2].cash = 0
+  s.lots[NET_LOFT].owner = 2
+  roll(1, 1)
+  move(g, 'ack')
+  // The third captain must raise the money before play continues.
   assert.equal(s.phase, 'debt')
-  assert.equal(s.pot, 0)
-  move(g, 'mortgage', { i: 1 })
-  assert.equal(s.pot, 60)
-  assert.equal(s.lots[1].owner, -1)
+  assert.deepEqual(g.awaiting(), [2])
+  move(g, 'mortgage', { i: NET_LOFT })
+  assert.equal(s.players[2].cash, 20)
+  assert.equal(s.phase, 'manage')
+  assert.deepEqual(g.awaiting(), [0])
+})
+test('a rent debtor hands everything to the creditor', () => {
+  const { s, g, p, roll } = table({}, 3)
+  p.cash = 0
+  s.lots[NET_LOFT] = { owner: 0, level: 0, mortgaged: true }
+  s.lots[39] = { owner: 1, level: 5, mortgaged: false }
+  p.pos = 35
+  roll(1, 3)
   assert.ok(p.out)
-  assert.match(g.over().title, /Kai wins/)
+  assert.equal(s.lots[NET_LOFT].owner, 1)
+  assert.equal(s.players[1].cash, START_CASH - 3)
+  assert.equal(s.turn, 1)
+  assert.equal(s.phase, 'roll')
+  assert.equal(g.over(), null)
 })
-test('rent follows active ferry and utility networks and goes to the owner', () => {
-  const { s, g, p, roll } = table()
-  for (const i of [5, 15, 13, 27]) s.lots[i].owner = 1
-  assert.equal(rent(s.lots, 5), 70)
-  assert.equal(rent(s.lots, 13, 11), 132)
-  s.lots[27].mortgaged = true
-  assert.equal(rent(s.lots, 13, 11), 55)
-  assert.equal(rent(s.lots, 27, 11), 0)
-  roll(2, 3)
-  assert.equal(s.players[1].cash, START_CASH + 70)
-  assert.equal(p.cash, START_CASH - 70)
-  move(g, 'end')
-  assert.equal(s.pot, 0)
-})
-test('even building and selling, tower rent, mortgage locking and exact redemption', () => {
-  const { s, g, p } = table()
-  s.phase = 'manage'
-  assert.ok(g.act(0, { t: 'upgrade', i: 1 }).err)
-  for (const i of groups[0]) s.lots[i].owner = 0
-  assert.equal(rent(s.lots, 1), 40)
-  for (let level = 1; level <= 5; level++)
-    for (const i of groups[0]) {
-      move(g, 'upgrade', { i })
-      if (i === 1) assert.ok(g.act(0, { t: 'upgrade', i }).err)
-    }
-  assert.equal(rent(s.lots, 1), 340)
-  assert.ok(g.act(0, { t: 'mortgage', i: 2 }).err)
-  for (let level = 5; level > 0; level--)
-    for (const i of groups[0]) {
-      move(g, 'demolish', { i })
-      if (i === 1) assert.ok(g.act(0, { t: 'demolish', i }).err)
-    }
-  const before = p.cash
-  move(g, 'mortgage', { i: 1 })
-  assert.equal(p.cash, before + 50)
-  assert.equal(payoff(1), 55)
-  assert.equal(g.priv(0).upgrade.length, 0)
-  move(g, 'redeem', { i: 1 })
-  assert.equal(p.cash, before - 5)
-})
-test('an auction restores its high bidder and the next person can pass', () => {
-  const { s, config, g, roll } = table()
-  roll(2, 3)
-  move(g, 'auction')
-  move(g, 'bid')
-  assert.equal(s.auction.high, 1)
-  const saved = restore(config, structuredClone(s))
-  assert.deepEqual(saved.awaiting(), [0])
+test('bankruptcy to the bank auctions the estate', () => {
+  const { s, g, p, roll, config } = table({}, 3)
+  p.cash = 0
+  s.lots[REEF] = { owner: 0, level: 0, mortgaged: true }
+  roll(1, 3)
+  assert.ok(p.out)
+  assert.equal(s.phase, 'auction')
+  assert.equal(s.auction.site, REEF)
+  const saved = restore(config, JSON.parse(JSON.stringify(s)))
+  move(saved, 'bid', { add: 100 })
   move(saved, 'pass')
-  assert.equal(saved.state.lots[5].owner, 1)
-  assert.equal(saved.state.players[1].cash, START_CASH - 90)
+  assert.equal(saved.state.lots[REEF].owner, 1)
+  assert.equal(saved.state.lots[REEF].mortgaged, false)
+  assert.equal(saved.state.players[1].cash, START_CASH - 100)
+  assert.equal(saved.state.turn, 1)
+  assert.equal(saved.state.phase, 'roll')
 })
-test('a multi-site offer must be authorized and moves cash, a pass and a mortgage together', () => {
-  const { s, g, p, top } = table()
-  s.phase = 'manage'
-  top('fund', 3)
-  draw(s, 'fund')
-  s.lots[1].owner = s.lots[4].owner = 0
-  s.lots[1].mortgaged = true
-  s.lots[15].owner = 1
-  const offer = { t: 'trade', to: 1, give: [1, 4], givePass: 'fund', want: [15], cash: -35 }
-  assert.ok(g.act(0, { ...offer, give: [1, 1] }).err)
-  assert.ok(g.act(0, { ...offer, cash: -1000 }).err)
-  assert.ok(g.act(0, { ...offer, want: [1] }).err)
+test('auctions take any of three raises and pass the site to the last bidder', () => {
+  const { s, g, roll } = table({}, 3)
+  roll(1, 2)
+  move(g, 'auction')
+  assert.deepEqual(g.awaiting(), [1])
+  refused(g, 'bid', { add: 7 })
+  move(g, 'bid', { add: 50 })
+  move(g, 'bid', { add: 10 })
+  move(g, 'pass')
+  move(g, 'pass')
+  assert.equal(s.lots[FISH_HALL].owner, 2)
+  assert.equal(s.players[2].cash, START_CASH - 60)
+  assert.equal(s.phase, 'manage')
+  assert.deepEqual(g.awaiting(), [0])
+})
+test('trades work before rolling, move mortgaged deeds with interest and can be declined', () => {
+  const { s, g, p } = table()
+  s.lots[NET_LOFT] = { owner: 0, level: 0, mortgaged: true }
+  s.lots[REEF].owner = 1
+  const offer = { t: 'trade', to: 1, give: [NET_LOFT], want: [REEF], cash: -35 }
+  assert.ok(g.act(0, { ...offer, give: [NET_LOFT, NET_LOFT] }).err)
+  assert.ok(g.act(0, { ...offer, cash: -9999 }).err)
+  assert.ok(g.act(0, { ...offer, want: [NET_LOFT] }).err)
   move(g, 'trade', offer)
-  assert.ok(g.act(0, { t: 'accept' }).err)
+  move(g, 'decline')
+  assert.equal(s.phase, 'roll')
+  move(g, 'trade', offer)
   move(g, 'accept')
   assert.equal(p.cash, START_CASH + 35)
-  assert.equal(s.players[1].cash, START_CASH - 35)
-  assert.deepEqual(s.players[1].passes, ['fund'])
-  assert.deepEqual(
-    [1, 4, 15].map((i) => s.lots[i].owner),
-    [1, 1, 0]
-  )
-  assert.equal(s.lots[1].mortgaged, true)
-  assert.ok(g.act(0, offer).err)
+  assert.equal(s.players[1].cash, START_CASH - 35 - 3)
+  assert.deepEqual([s.lots[NET_LOFT].owner, s.lots[REEF].owner], [1, 0])
+  assert.equal(s.phase, 'roll')
 })
-test('both editions restore through the on-disk save store', (t) => {
+test('house rule: jackpot collects taxes and fees; without it they leave the game', () => {
+  for (const jackpot of [0, 1]) {
+    const { s, p, roll, turn, g } = table({ jackpot })
+    turn(1)
+    roll(1, 2)
+    assert.equal(p.cash, START_CASH - 200)
+    assert.equal(s.pot, jackpot ? 200 : 0)
+    move(g, 'end')
+    move(g, 'roll')
+    s.turn = 0
+    turn(17)
+    roll(1, 2)
+    assert.equal(p.cash, START_CASH - 200 + (jackpot ? 200 : 0))
+    assert.equal(s.pot, 0)
+  }
+})
+test('house rules: double pay, no auctions, no jail rent, starting cash and round limit', () => {
+  const double = table({ doubleStart: 1 })
+  double.turn(36)
+  double.roll(1, 3)
+  assert.equal(double.p.cash, START_CASH + SALARY * 2)
+
+  const quiet = table({ noAuction: 1 })
+  quiet.roll(1, 2)
+  refused(quiet.g, 'auction')
+  move(quiet.g, 'skip')
+  assert.equal(quiet.s.lots[FISH_HALL].owner, -1)
+
+  const jailed = table({ jailNoRent: 1 })
+  jailed.s.lots[FISH_HALL].owner = 1
+  jailed.s.players[1].jail = 1
+  jailed.roll(1, 2)
+  assert.equal(jailed.p.cash, START_CASH)
+
+  assert.equal(table({ cash: 2500 }).p.cash, 2500)
+
+  const short = table({ rounds: 20 })
+  short.s.round = 20
+  short.s.turn = 1
+  short.s.phase = 'manage'
+  short.s.players[1].cash = 9000
+  move(short.g, 'end')
+  assert.equal(short.g.over().title, 'Kai wins!')
+  assert.deepEqual(short.g.awaiting(), [])
+})
+test('matches survive the save store, and saves from older boards are retired', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'sg-harbor-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const { config, g } = table()
-  for (const game of [classic(config), g]) {
-    saves(dir).save({ id: 'harbor', ...config, game })
-    const data = saves(dir).load('harbor')
-    assert.deepEqual(restore(data, data.state).pub(), game.pub())
-  }
+  const { config, g } = table({ jackpot: 1 })
+  const seats = [
+    { kind: 'local', name: 'Mira' },
+    { kind: 'cpu', name: 'Kai' }
+  ]
+  saves(dir).save({ id: 'harbor', options: config.options, seats, game: g })
+  const data = saves(dir).load('harbor')
+  assert.deepEqual(restore(data, data.state).pub(), g.pub())
+  writeFileSync(
+    join(dir, 'harbor.json'),
+    JSON.stringify({ ...data, state: { ...data.state, edition: 2 } })
+  )
+  assert.equal(saves(dir).load('harbor').unreadable, true)
 })

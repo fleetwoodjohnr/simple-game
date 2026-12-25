@@ -1,16 +1,66 @@
-import { board, groups, complete, payoff, rent, SALARY, BOND, START_CASH, UPKEEP } from './board.js'
-import { makeDecks, draw, returnPass, sail, rollDice, distance, detain } from './voyage.js'
-import { restore as restoreLegacy, meta } from './legacy/harbor.js'
+// Harbor Exchange: the classic property-trading rules on an original harbour board.
+import {
+  board,
+  groups,
+  buildable,
+  rent,
+  supply,
+  worth,
+  payoff,
+  interest,
+  mortgageValue,
+  SALARY,
+  BOND,
+  START_CASH
+} from './board.js'
+import { makeDecks, draw, returnPass, sail, rollDice, die, distance, detain } from './voyage.js'
 import { choose } from './skipper.js'
-export { meta }
+
+const onOff = [
+  { v: 0, label: 'Off' },
+  { v: 1, label: 'On' }
+]
+const houseRule = (key, label) => ({ key, label, def: 0, choices: onOff })
+export const meta = {
+  id: 'harbor',
+  name: 'Harbor Exchange',
+  minPlayers: 2,
+  maxPlayers: 6,
+  options: [
+    {
+      key: 'cash',
+      label: 'Starting cash',
+      def: START_CASH,
+      choices: [1000, 1500, 2500].map((v) => ({ v, label: '$' + v }))
+    },
+    {
+      key: 'rounds',
+      label: 'Game length',
+      def: 0,
+      choices: [
+        { v: 0, label: 'Last captain standing' },
+        { v: 20, label: '20 rounds, richest wins' },
+        { v: 40, label: '40 rounds, richest wins' }
+      ]
+    },
+    houseRule('jackpot', 'Free Anchorage jackpot'),
+    houseRule('doubleStart', 'Double pay on Home Port'),
+    houseRule('noAuction', 'No auctions'),
+    houseRule('jailNoRent', 'No rent while jailed')
+  ]
+}
+// Every table is public: players sharing a screen never need to hide it.
+export const open = true
 
 const empty = () => ({ owner: -1, level: 0, mortgaged: false })
 export function create(config) {
   const random = config.random ?? Math.random
+  const rules = Object.fromEntries(meta.options.map((o) => [o.key, config.options?.[o.key] ?? o.def]))
   return restore(config, {
-    edition: 2,
+    edition: 3,
+    rules,
     players: config.seats.map((seat, i) => ({
-      cash: START_CASH,
+      cash: rules.cash,
       pos: 0,
       out: false,
       jail: 0,
@@ -31,58 +81,73 @@ export function create(config) {
     phase: 'roll',
     log: [],
     trade: null,
-    traded: false,
+    offered: {},
     auction: null,
-    debt: null
+    debts: [],
+    after: 'manage',
+    estate: []
   })
 }
 
 export function restore(config, s) {
-  if (s.edition === undefined && s.lots?.length === 24) return restoreLegacy(config, s)
-  if (s.edition !== 2 || s.lots?.length !== 40 || !s.decks) throw Error('Unknown harbor save')
-  const { players, lots } = s,
+  if (s.edition !== 3 || s.lots?.length !== 40 || !s.decks || !s.rules)
+    throw Error('Unknown harbor save')
+  const { players, lots, rules } = s,
     { seats, random = Math.random } = config
+  let slow = 1
   const name = (i) => seats[i].name
-  const owned = (p) => lots.flatMap((l, i) => (l.owner === p ? [i] : []))
+  const holdings = (p) => lots.flatMap((l, i) => (l.owner === p ? [i] : []))
   const alive = () => players.flatMap((p, i) => (p.out ? [] : [i]))
   const note = (msg) => {
     s.log.unshift(msg)
-    if (s.log.length > 12) s.log.pop()
+    if (s.log.length > 30) s.log.pop()
   }
-  const waiting = () => (s.phase === 'over' ? [] : [s.trade?.to ?? s.auction?.bidder ?? s.turn])
+  const sink = () => (rules.jackpot ? 'pot' : 'bank')
+  const waiting = () => {
+    if (s.phase === 'over') return []
+    if (s.phase === 'trade') return [s.trade.to]
+    if (s.phase === 'auction') return [s.auction.bidder]
+    if (s.phase === 'debt') return [s.debts[0].payer]
+    return [s.turn]
+  }
   const total = () => s.dice[0] + s.dice[1]
-  function canTransfer(i) {
+  const bare = (i) => {
     const group = groups[board[i].group]
     return !group || group.every((j) => !lots[j].level)
   }
   function assets(p) {
     const options = { mortgage: [], redeem: [], upgrade: [], demolish: [], transfer: [] }
-    const manage = s.phase === 'manage' && s.turn === p
-    for (let i = 0; i < lots.length; i++) {
-      const l = lots[i]
-      if (l.owner !== p) continue
-      const site = board[i],
+    const mine = waiting()[0] === p
+    const develop = mine && ['roll', 'buy', 'manage'].includes(s.phase)
+    const raise = develop || (mine && s.phase === 'debt')
+    const left = supply(lots)
+    for (const i of holdings(p)) {
+      const l = lots[i],
+        site = board[i],
         group = groups[site.group]
-      if (canTransfer(i)) {
+      if (bare(i)) {
         options.transfer.push(i)
-        if (!l.mortgaged) options.mortgage.push(i)
+        if (raise && !l.mortgaged) options.mortgage.push(i)
       }
-      if (manage && l.mortgaged && players[p].cash >= payoff(i)) options.redeem.push(i)
-      if (l.level && group.every((j) => lots[j].level <= l.level)) options.demolish.push(i)
+      if (develop && l.mortgaged && players[p].cash >= payoff(i)) options.redeem.push(i)
+      if (raise && l.level && group.every((j) => lots[j].level <= l.level)) options.demolish.push(i)
       if (
-        manage &&
+        develop &&
         l.level < 5 &&
         players[p].cash >= site.build &&
-        complete(lots, i) &&
+        (l.level === 4 ? left.hotels : left.houses) > 0 &&
+        buildable(lots, i) &&
         group.every((j) => lots[j].level >= l.level)
       )
         options.upgrade.push(i)
     }
     return options
   }
+  function standings() {
+    return alive().sort((a, b) => worth(lots, players, b) - worth(lots, players, a))
+  }
   function next() {
     s.doubles = 0
-    s.traded = false
     if (alive().length === 1) {
       s.phase = 'over'
       return
@@ -91,48 +156,89 @@ export function restore(config, s) {
       s.turn = (s.turn + 1) % players.length
       if (!s.turn) s.round++
     } while (players[s.turn].out)
-    s.phase = 'roll'
+    s.phase = rules.rounds && s.round > rules.rounds ? 'over' : 'roll'
   }
-  function settle() {
-    const { amount, to, reason, resume } = s.debt,
-      p = players[s.turn]
-    if (p.cash < amount) {
-      const a = assets(s.turn)
-      if (a.demolish.length || a.mortgage.length) {
-        s.phase = 'debt'
-        return
+  // Runs whatever was waiting on payments and estate auctions.
+  function proceed() {
+    if (alive().length === 1) {
+      s.debts = []
+      s.estate = []
+      s.auction = null
+      s.phase = 'over'
+      return
+    }
+    if (s.estate.length) return startAuction(s.estate.shift())
+    const after = s.after
+    s.after = 'manage'
+    if (players[s.turn].out || after === 'next') next()
+    else if (after === 'move') {
+      s.phase = 'manage'
+      move(total())
+    } else s.phase = after
+  }
+  function bankrupt(p, to) {
+    const player = players[p]
+    player.out = true
+    player.jail = 0
+    note(name(p) + ' went bankrupt.')
+    s.debts = s.debts.filter((d) => d.payer !== p && d.to !== p)
+    const heir = Number.isInteger(to) && !players[to].out ? to : null
+    for (const i of holdings(p)) {
+      // A district that could not be sold down (house shortage) is cleared here.
+      lots[i].level = 0
+      if (heir === null) {
+        lots[i] = empty()
+        if (!rules.noAuction) s.estate.push(i)
+      } else {
+        lots[i].owner = heir
+        if (lots[i].mortgaged)
+          s.debts.push({ payer: heir, amount: interest(i), to: 'bank', reason: 'mortgage interest' })
       }
     }
-    const paid = Math.min(amount, p.cash)
-    p.cash -= paid
-    if (to === 'pot') s.pot += paid
-    else if (Number.isInteger(to)) players[to].cash += paid
-    note(name(s.turn) + ' paid $' + paid + ' · ' + reason + (to === 'pot' ? ' → pot' : ''))
-    s.debt = null
-    if (paid < amount) {
-      p.out = true
-      for (const i of owned(s.turn)) lots[i] = empty()
-      for (const key of [...p.passes]) returnPass(s, p, key)
-      note(name(s.turn) + ' went bankrupt.')
-      next()
-    } else if (resume === 'next') next()
-    else if (resume === 'move') move(total())
-    else s.phase = resume
+    for (const key of [...player.passes]) {
+      if (heir === null) returnPass(s, player, key)
+      else {
+        player.passes.splice(player.passes.indexOf(key), 1)
+        players[heir].passes.push(key)
+      }
+    }
   }
-  function charge(amount, to, reason, resume = 'manage') {
-    s.debt = { amount, to, reason, resume }
+  function settle() {
+    while (s.debts.length) {
+      const { payer, amount, to, reason } = s.debts[0],
+        p = players[payer]
+      if (p.cash < amount) {
+        s.phase = 'debt'
+        const a = assets(payer)
+        if (a.demolish.length || a.mortgage.length) return
+      }
+      const paid = Math.min(amount, p.cash)
+      p.cash -= paid
+      if (to === 'pot') s.pot += paid
+      else if (Number.isInteger(to)) players[to].cash += paid
+      s.debts.shift()
+      note(name(payer) + ' paid $' + paid + ' · ' + reason)
+      if (paid < amount) bankrupt(payer, to)
+    }
+    proceed()
+  }
+  function charge(bills, after = 'manage') {
+    s.debts.push(...bills.filter((b) => b.amount > 0))
+    s.after = after
     settle()
   }
+  const bill = (amount, to, reason, payer = s.turn) => ({ payer, amount, to, reason })
   function jail() {
     detain(s)
-    note(name(s.turn) + ' was detained at Port Jail.')
+    note(name(s.turn) + ' was taken to Port Jail.')
     s.phase = 'manage'
   }
-  function move(steps) {
+  function move(steps, double = false) {
     const p = players[s.turn]
     if (sail(s, steps)) {
-      p.cash += SALARY
-      note('Home Port paid ' + name(s.turn) + ' $' + SALARY + '.')
+      const pay = rules.doubleStart && p.pos === 0 ? SALARY * 2 : SALARY
+      p.cash += pay
+      note(name(s.turn) + ' collected $' + pay + ' at Home Port.')
     }
     const i = p.pos,
       b = board[i],
@@ -146,33 +252,39 @@ export function restore(config, s) {
         s.phase = 'card'
         break
       case 'tax':
-        charge(b.amount, 'pot', b.name)
+        charge([bill(b.amount, sink(), b.name)])
         break
       case 'transfer':
         jail()
         break
       case 'anchor':
-        s.winPot = { amount: s.pot, seat: s.turn, id: s.motion.id }
-        note(name(s.turn) + ' collected the $' + s.pot + ' pot.')
-        p.cash += s.pot
-        s.pot = 0
-        break
-      case 'market':
-        p.cash += 40
-        note('Market sale · +$40')
+        if (rules.jackpot && s.pot) {
+          s.winPot = { amount: s.pot, seat: s.turn, id: s.motion.id }
+          note(name(s.turn) + ' collected the $' + s.pot + ' jackpot.')
+          p.cash += s.pot
+          s.pot = 0
+        }
         break
       case 'jail':
       case 'start':
         break
-      default:
+      default: {
         if (l.owner === -1) s.phase = 'buy'
-        else if (l.owner !== s.turn && !l.mortgaged)
-          charge(rent(lots, i, total()), l.owner, 'rent to ' + name(l.owner))
+        else if (l.owner !== s.turn && !l.mortgaged) {
+          if (rules.jailNoRent && players[l.owner].jail)
+            return note(name(l.owner) + ' is in jail. No rent.')
+          let due = rent(lots, i, total())
+          if (double && b.kind === 'ferry') due *= 2
+          if (double && b.kind === 'utility') due = (die(random) + die(random)) * 10
+          charge([bill(due, l.owner, 'rent to ' + name(l.owner))])
+        }
+      }
     }
   }
   function applyCard() {
     const event = s.event,
-      p = players[s.turn]
+      p = players[s.turn],
+      others = alive().filter((q) => q !== s.turn)
     s.phase = 'manage'
     s.event = null
     note(event.title + ' · ' + event.description)
@@ -181,14 +293,22 @@ export function restore(config, s) {
         p.cash += event.value
         break
       case 'fine':
-        charge(event.value, 'pot', event.title)
+        charge([bill(event.value, sink(), event.title)])
         break
-      case 'repairs':
-        charge(
-          owned(s.turn).reduce((cost, i) => cost + lots[i].level * event.value, 0),
-          'pot',
-          event.title
+      case 'repairs': {
+        const [house, hotel] = event.value
+        const cost = holdings(s.turn).reduce(
+          (n, i) => n + (lots[i].level === 5 ? hotel : lots[i].level * house),
+          0
         )
+        charge([bill(cost, sink(), event.title)])
+        break
+      }
+      case 'payEach':
+        charge(others.map((q) => bill(event.value, q, event.title)))
+        break
+      case 'collectEach':
+        charge(others.map((q) => bill(event.value, s.turn, event.title, q)))
         break
       case 'jail':
         jail()
@@ -196,100 +316,117 @@ export function restore(config, s) {
       case 'pass':
         break // The card was removed from the draw pile when revealed.
       default:
-        move(distance(p.pos, event))
+        move(distance(p.pos, event), event.action === 'nearest')
     }
   }
-  function buy(p, amount) {
-    const i = players[s.turn].pos
-    players[p].cash -= amount
+  function give(p, i, price) {
+    players[p].cash -= price
     lots[i].owner = p
-    s.phase = 'manage'
-    s.auction = null
-    note(name(p) + ' bought ' + board[i].name + ' for $' + amount + '.')
+    note(name(p) + ' bought ' + board[i].name + ' for $' + price + '.')
+  }
+  function startAuction(site) {
+    s.phase = 'auction'
+    s.auction = { site, high: -1, price: 0, bidder: s.turn, passed: [] }
+    advanceAuction()
   }
   function advanceAuction() {
     const a = s.auction
     for (let j = 1; j <= players.length; j++) {
       const p = (j + a.bidder) % players.length
-      if (p !== a.high && !players[p].out && players[p].cash >= a.next && !a.passed.includes(p)) {
+      if (p !== a.high && !players[p].out && players[p].cash >= a.price + 10 && !a.passed.includes(p)) {
         a.bidder = p
         return
       }
     }
-    if (a.high >= 0) buy(a.high, a.next - 10)
-    else {
-      s.phase = 'manage'
-      s.auction = null
-      note('No bids. The site remains open.')
-    }
+    if (a.high >= 0) give(a.high, a.site, a.price)
+    else note('No bids for ' + board[a.site].name + '.')
+    s.auction = null
+    proceed()
   }
   function validOffer(p, a) {
-    const { to, give, want, cash, givePass, wantPass } = a
-    if (
-      !alive().includes(to) ||
-      to === p ||
-      !Number.isSafeInteger(cash) ||
-      cash > players[p].cash ||
-      -cash > players[to].cash
-    )
-      return false
+    const { to, give: offered, want, cash, givePass, wantPass } = a
+    if (!alive().includes(to) || to === p || !Number.isSafeInteger(cash)) return false
     function valid(side, items, pass, amount) {
       return (
         Array.isArray(items) &&
-        items.length <= 24 &&
+        items.length <= 28 &&
         new Set(items).size === items.length &&
-        items.every((i) => Number.isInteger(i) && lots[i]?.owner === side && canTransfer(i)) &&
+        items.every((i) => Number.isInteger(i) && lots[i]?.owner === side && bare(i)) &&
         (pass == null || players[side].passes.includes(pass)) &&
         (items.length || pass || amount > 0)
       )
     }
-    return valid(p, give, givePass, cash) && valid(to, want, wantPass, -cash)
+    if (!valid(p, offered, givePass, cash) || !valid(to, want, wantPass, -cash)) return false
+    // Whoever receives a mortgaged deed pays the bank 10% straight away.
+    const fee = (items) => items.reduce((n, i) => n + (lots[i].mortgaged ? interest(i) : 0), 0)
+    return players[p].cash - cash >= fee(want) && players[to].cash + cash >= fee(offered)
   }
-  function exchange(p) {
-    const { give, want, cash, givePass, wantPass } = s.trade
-    function transfer(from, to, sites, key) {
-      for (const i of sites) lots[i].owner = to
+  function exchange() {
+    const { from, to, give: offered, want, cash, givePass, wantPass } = s.trade
+    function transfer(a, b, sites, key) {
+      for (const i of sites) {
+        lots[i].owner = b
+        if (lots[i].mortgaged) players[b].cash -= interest(i)
+      }
       if (key) {
-        const hand = players[from].passes
+        const hand = players[a].passes
         hand.splice(hand.indexOf(key), 1)
-        players[to].passes.push(key)
+        players[b].passes.push(key)
       }
     }
-    transfer(s.turn, p, give, givePass)
-    transfer(p, s.turn, want, wantPass)
-    players[p].cash += cash
-    players[s.turn].cash -= cash
+    players[to].cash += cash
+    players[from].cash -= cash
+    transfer(from, to, offered, givePass)
+    transfer(to, from, want, wantPass)
   }
-  function act(p, a) {
-    const invalid = { err: 'That move is unavailable.' }
-    if (waiting()[0] !== p || !a) return invalid
-    const player = players[p],
-      i = a.i
-    if (
-      ['debt', 'manage'].includes(s.phase) &&
-      ['upgrade', 'demolish', 'mortgage', 'redeem'].includes(a.t)
-    ) {
-      if (!assets(p)[a.t].includes(i)) return invalid
-      const b = board[i],
-        l = lots[i]
-      if (a.t === 'mortgage') {
-        player.cash += b.price / 2
-        l.mortgaged = true
-      }
-      if (a.t === 'redeem') {
-        player.cash -= payoff(i)
-        l.mortgaged = false
-      }
-      if (a.t === 'upgrade') {
-        player.cash -= b.build
-        l.level++
-      }
-      if (a.t === 'demolish') {
+  function manageAsset(p, t, i) {
+    const b = board[i],
+      l = lots[i],
+      player = players[p]
+    if (t === 'mortgage') {
+      player.cash += mortgageValue(i)
+      l.mortgaged = true
+    }
+    if (t === 'redeem') {
+      player.cash -= payoff(i)
+      l.mortgaged = false
+    }
+    if (t === 'upgrade') {
+      player.cash -= b.build
+      l.level++
+    }
+    if (t === 'demolish') {
+      // Breaking up a hotel needs four spare houses. Without them the district is sold whole.
+      if (l.level === 5 && supply(lots).houses < 4)
+        for (const j of groups[b.group]) {
+          player.cash += (lots[j].level * b.build) / 2
+          lots[j].level = 0
+        }
+      else {
         player.cash += b.build / 2
         l.level--
       }
-      note(name(p) + ' · ' + a.t + ' · ' + b.name)
-      if (s.debt) settle()
+    }
+    note(name(p) + ' · ' + t + ' · ' + b.name)
+  }
+  function handle(p, a) {
+    const invalid = { err: 'That move is unavailable.' }
+    if (waiting()[0] !== p || !a) return invalid
+    const player = players[p]
+    if (['upgrade', 'demolish', 'mortgage', 'redeem'].includes(a.t)) {
+      if (!assets(p)[a.t].includes(a.i)) return invalid
+      manageAsset(p, a.t, a.i)
+      if (s.phase === 'debt') settle()
+      return {}
+    }
+    if (a.t === 'trade') {
+      if (p !== s.turn || !['roll', 'buy', 'manage', 'debt'].includes(s.phase)) return invalid
+      if (!validOffer(p, a)) return { err: 'Both sides must offer available deeds or cash.' }
+      const { to, give: offered, want, cash, givePass = null, wantPass = null } = a
+      s.trade = { from: p, to, give: offered, want, cash, givePass, wantPass, back: s.phase }
+      s.offered[p] = s.round
+      s.phase = 'trade'
+      note(name(p) + ' offered ' + name(to) + ' a trade.')
       return {}
     }
     switch (s.phase) {
@@ -302,7 +439,7 @@ export function restore(config, s) {
         }
         if (player.jail && a.t === 'bond' && player.cash >= BOND) {
           player.jail = 0
-          charge(BOND, 'bank', 'release bond', 'roll')
+          charge([bill(BOND, sink(), 'jail fee')], 'roll')
           break
         }
         if (a.t !== 'roll') return invalid
@@ -310,13 +447,13 @@ export function restore(config, s) {
         const mode = rollDice(s, random)
         note(name(p) + ' rolled ' + s.dice.join(' + ') + '.')
         if (mode === 'wait') {
-          note('No doubles. Still detained.')
+          note('No doubles. Still in jail.')
           s.phase = 'manage'
         }
-        if (mode === 'bond') charge(BOND, 'bank', 'release bond', 'move')
+        if (mode === 'bond') charge([bill(BOND, sink(), 'jail fee')], 'move')
         if (mode === 'jail') {
           s.phase = 'manage'
-          note('Three doubles · detained at Port Jail.')
+          note('Three doubles. ' + name(p) + ' goes to Port Jail.')
         }
         if (mode === 'move') move(total())
         break
@@ -327,73 +464,73 @@ export function restore(config, s) {
         break
       case 'buy': {
         const price = board[player.pos].price
-        if (a.t === 'buy' && player.cash >= price) buy(p, price)
-        else if (a.t === 'auction') {
-          s.phase = 'auction'
-          s.auction = { high: -1, bidder: p, next: price / 2, passed: [] }
-          advanceAuction()
-        } else return invalid
+        if (a.t === 'buy' && player.cash >= price) {
+          s.phase = 'manage'
+          give(p, player.pos, price)
+        } else if (a.t === 'auction' && !rules.noAuction) startAuction(player.pos)
+        else if (a.t === 'skip' && rules.noAuction) s.phase = 'manage'
+        else return invalid
         break
       }
       case 'auction':
-        if (a.t === 'bid' && player.cash >= s.auction.next) {
+        if (a.t === 'bid' && [10, 50, 100].includes(a.add) && player.cash >= s.auction.price + a.add) {
           s.auction.high = p
-          s.auction.next += 10
+          s.auction.price += a.add
         } else if (a.t === 'pass') s.auction.passed.push(p)
         else return invalid
         advanceAuction()
         break
       case 'manage':
-        if (a.t === 'trade' && !s.traded) {
-          if (!validOffer(p, a)) return { err: 'Both sides must offer available assets or cash.' }
-          const { to, give, want, cash, givePass, wantPass } = a
-          s.trade = { to, give, want, cash, givePass: givePass ?? null, wantPass: wantPass ?? null }
-          s.phase = 'trade'
-          s.traded = true
-        } else if (a.t === 'end') {
-          if (s.doubles) {
-            s.phase = 'roll'
-            break
-          }
-          const due = owned(p).length * UPKEEP
-          if (due) charge(due, 'bank', 'crew wages', 'next')
-          else next()
-        } else return invalid
+        if (a.t !== 'end') return invalid
+        if (s.doubles) s.phase = 'roll'
+        else next()
         break
-      case 'trade':
-        if (a.t === 'accept') exchange(p)
-        else if (a.t !== 'decline') return invalid
-        note(name(p) + (a.t === 'accept' ? ' accepted' : ' declined') + ' a trade.')
+      case 'trade': {
+        if (a.t !== 'accept' && a.t !== 'decline') return invalid
+        const back = s.trade.back
+        if (a.t === 'accept') exchange()
+        note(name(p) + (a.t === 'accept' ? ' accepted' : ' declined') + ' the trade.')
         s.trade = null
-        s.phase = 'manage'
+        s.phase = back
+        if (back === 'debt') settle()
         break
+      }
       default:
         return invalid
     }
     return {}
+  }
+  function act(p, a) {
+    const before = s.rollId + ':' + s.motion.id
+    const result = handle(p, a)
+    // Give the table time to watch dice and boats before the next CPU move.
+    slow = before === s.rollId + ':' + s.motion.id ? 1 : 3
+    return result
   }
   return {
     state: s,
     act,
     awaiting: waiting,
     priv: assets,
+    slow: () => slow,
     pub() {
       const { decks, ...publicState } = s
       return publicState
     },
     botAct: (p, level = 'standard') => choose(s, p, level, assets, random),
-    over: () =>
-      s.phase === 'over'
-        ? {
-            title: name(alive()[0]) + ' wins!',
-            lines: players.map(
-              (p, i) =>
-                name(i) +
-                (p.out
-                  ? ' went bankrupt'
-                  : ' finished with $' + p.cash + ' and ' + owned(i).length + ' sites')
-            )
-          }
-        : null
+    over: () => {
+      if (s.phase !== 'over') return null
+      const order = standings()
+      return {
+        title: name(order[0]) + ' wins!',
+        lines: players.map(
+          (p, i) =>
+            name(i) +
+            (p.out
+              ? ' went bankrupt'
+              : ' finished worth $' + worth(lots, players, i) + ' with ' + holdings(i).length + ' deeds')
+        )
+      }
+    }
   }
 }

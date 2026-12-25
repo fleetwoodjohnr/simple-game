@@ -63,8 +63,7 @@ body {
 h1,
 h2,
 h3,
-.brand,
-.portmark {
+.brand {
   font-family: var(--serif);
   font-weight: 590;
   line-height: 1.16;
@@ -261,9 +260,25 @@ nav {
 .heading i:last-child {
   transform: scaleX(-1);
 }
+.frame.library {
+  width: min(94%, 1360px);
+  max-width: min(1360px, 190vh);
+}
+.facts span {
+  white-space: nowrap;
+}
+.facts {
+  flex-wrap: wrap;
+}
+.actions .btn {
+  min-width: 0;
+}
+.actions .rule {
+  flex: none;
+}
 .tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(18px, 2.1vw, 32px);
 }
 .panel,
@@ -569,9 +584,6 @@ details p {
   .foot {
     margin-top: 5vh;
   }
-  .library {
-    max-width: min(1120px, 151vh);
-  }
   .caption {
     padding: 20px;
   }
@@ -636,13 +648,51 @@ details p {
     width: 42px;
   }
 }
+@media (max-width: 1050px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.learnlink {
+  margin-top: 10px;
+}
+.house {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-top: 16px;
+  font-size: 15px;
+}
+.house legend {
+  font-weight: 700;
+}
+.house label {
+  padding: 3px 0;
+  cursor: pointer;
+}
+.house input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--green);
+}
+.result {
+  padding: 12px 20px;
+  margin: 0 auto 14px;
+  max-width: 900px;
+  flex-wrap: wrap;
+}
+.result small {
+  display: block;
+}
+.result .btn {
+  width: auto;
+}
 @media (max-width: 760px) {
   .tiles,
   .setupGrid {
     grid-template-columns: 1fr;
     gap: 25px;
   }
-  .library {
+  .frame.library {
     max-width: 400px;
   }
   .setup {

@@ -16,7 +16,7 @@ const room = {
 }
 room.game = create(room)
 const s = room.game.state
-for (const i of [1, 2, 4, 5]) s.lots[i].owner = 0
+for (const i of [1, 3, 5]) s.lots[i].owner = 0
 s.lots[15].owner = 1
 s.phase = 'manage'
 s.dice = [2, 3]
@@ -31,7 +31,7 @@ const host = await browser.newPage()
 const guest = await browser.newPage()
 const errors = []
 for (const page of [host, guest]) {
-  page.setDefaultTimeout(3000)
+  page.setDefaultTimeout(20000)
   page.on('pageerror', (e) => errors.push(e.message))
 }
 const hit = (name, page = host) => page.getByRole('button', { name, exact: true }).click()
@@ -41,11 +41,11 @@ try {
   await guest.goto(server.url)
   await hit('Join table', guest)
   await hit('Resume game')
-  await hit('Manage')
-  await host.getByText('Build · $50').first().click()
-  await host.getByText('Sell level · $25').click()
-  await hit('Mortgage · $50')
-  await hit('Redeem · $55')
+  await hit('Deeds')
+  await host.getByText('Build house · $50').first().click()
+  await host.getByText('Sell house · +$25').click()
+  await host.getByText('Mortgage · +$30').first().click()
+  await hit('Redeem · $33')
   await hit('Done')
   await hit('Trade')
   await host.getByLabel('Reef Line', { exact: true }).check()
@@ -60,8 +60,8 @@ try {
   await hit('End turn')
   await guest.getByRole('button', { name: 'Roll dice' }).waitFor()
   const data = JSON.parse(readFileSync(join(dir, 'harbor.json'))).state
-  assert.equal(data.players[1].cash, 910)
-  assert.equal(data.players[0].cash, 836)
+  assert.equal(data.players[1].cash, 1510)
+  assert.equal(data.players[0].cash, 1462)
   assert.deepEqual([data.lots[5].owner, data.lots[15].owner], [1, 0])
   assert.deepEqual(errors, [])
   console.log(

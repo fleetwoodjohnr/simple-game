@@ -1,5 +1,5 @@
 import { ArrowLeft, Bot, Monitor, Play, Plus, UserRound, UserPlus, X } from 'lucide-react'
-import { tokens, START_CASH } from '../server/board.js'
+import { tokens } from '../server/board.js'
 import { Art } from './Art'
 import type { Meta, Send, State } from './types'
 import { Invite, Replacements, RulesButton } from './Common'
@@ -21,6 +21,23 @@ export function Lobby({
   const canEdit = s.host && !s.resume
   const full = s.seats.length === meta.maxPlayers
   const missing = s.seats.some((seat) => !seat.online)
+  const isSwitch = (o: Meta['options'][number]) => o.choices.length === 2 && o.choices[1].label === 'On'
+  const choose = (o: Meta['options'][number]) => (
+    <label className="row spread option" key={o.key}>
+      {o.label}
+      <select
+        disabled={!canEdit}
+        value={s.options[o.key]}
+        onChange={(e) => send({ t: 'option', key: o.key, value: +e.target.value })}
+      >
+        {o.choices.map((c) => (
+          <option key={c.v} value={c.v}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
   return (
     <main className="setup frame">
       <div className="heading">
@@ -41,29 +58,27 @@ export function Lobby({
               <RulesButton name={meta.name} open={help} />
             </div>
             <small>
-              {meta.minPlayers}–{meta.maxPlayers} players
+              {meta.minPlayers === meta.maxPlayers
+                ? meta.maxPlayers
+                : meta.minPlayers + '–' + meta.maxPlayers}{' '}
+              players
             </small>
-            {meta.options.map((o) => (
-              <label className="row spread option" key={o.key}>
-                {o.label}
-                <select
-                  disabled={!canEdit}
-                  value={s.options[o.key]}
-                  onChange={(e) => send({ t: 'option', key: o.key, value: +e.target.value })}
-                >
-                  {o.choices.map((c) => (
-                    <option key={c.v} value={c.v}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-            {s.id === 'harbor' && (
-              <p>
-                {s.classic ? 'Classic · 24 spaces' : '40 spaces · $' + START_CASH + ' per player'} · Last
-                player standing
-              </p>
+            {meta.options.filter((o) => !isSwitch(o)).map(choose)}
+            {meta.options.some(isSwitch) && (
+              <fieldset className="house">
+                <legend>House rules</legend>
+                {meta.options.filter(isSwitch).map((o) => (
+                  <label className="row" key={o.key}>
+                    <input
+                      type="checkbox"
+                      disabled={!canEdit}
+                      checked={!!s.options[o.key]}
+                      onChange={(e) => send({ t: 'option', key: o.key, value: +e.target.checked })}
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </fieldset>
             )}
             {s.host && (
               <details>
@@ -149,7 +164,7 @@ export function Lobby({
               )}
             </div>
           ))}
-          {s.id === 'harbor' && !s.classic && (
+          {s.id === 'harbor' && (
             <details className="boats">
               <summary>Choose boats</summary>
               {s.seats.map((seat, i) => (

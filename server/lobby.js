@@ -51,6 +51,8 @@ export function createLobby(dir, { pace = 700 } = {}) {
       ? (seats[0] ?? -1)
       : (room.game.awaiting().find((i) => seats.includes(i)) ?? -1)
   }
+  // Only games with hidden hands need the "pass the screen" step.
+  const secretive = (token) => shared(token) && !byId(room.id).open
   function snapshot(token) {
     const common = { t: 'sync', catalog, saves: store.summaries(), warning, revision }
     if (!room) return { ...common, phase: 'home' }
@@ -61,7 +63,6 @@ export function createLobby(dir, { pace = 700 } = {}) {
       id,
       options,
       resume: !!resume,
-      classic: id === 'harbor' && (resume || game?.state)?.lots?.length === 24,
       host: token === host,
       hostOnline: connected(host),
       seats: seats.map(({ owner, ...seat }) => ({
@@ -72,7 +73,7 @@ export function createLobby(dir, { pace = 700 } = {}) {
     }
     if (!game) return view
     const you = current(token)
-    const handoff = shared(token) && you >= 0 && room.shown !== you
+    const handoff = secretive(token) && you >= 0 && room.shown !== you
     return {
       ...view,
       you,
@@ -130,21 +131,24 @@ export function createLobby(dir, { pace = 700 } = {}) {
     const p = game.awaiting().find((i) => seats[i].kind === 'cpu')
     const ms = game.pending?.()
     if (p === undefined && ms == null) return
-    timer = setTimeout(() => {
-      timer = null
-      if (!room || room.game !== game || !seats.some((s) => connected(s.owner))) return
-      if (p === undefined) game.tick()
-      else {
-        const move = game.botAct(p, seats[p].level)
-        const result = game.act(p, move)
-        if (result.err) {
-          warning = result.err
-          broadcast()
-          return
+    timer = setTimeout(
+      () => {
+        timer = null
+        if (!room || room.game !== game || !seats.some((s) => connected(s.owner))) return
+        if (p === undefined) game.tick()
+        else {
+          const move = game.botAct(p, seats[p].level)
+          const result = game.act(p, move)
+          if (result.err) {
+            warning = result.err
+            broadcast()
+            return
+          }
         }
-      }
-      pump()
-    }, ms ?? pace)
+        pump()
+      },
+      ms ?? pace * (game.slow?.() ?? 1)
+    )
   }
   function unique(name, except = -1) {
     const taken = room.seats.filter((_, i) => i !== except).map((s) => s.name.toLowerCase())
@@ -314,7 +318,7 @@ export function createLobby(dir, { pace = 700 } = {}) {
     if (phase !== 'game') return invalid()
     const p = current(token)
     if (p < 0 || !game.awaiting().includes(p)) return invalid()
-    if (shared(token) && room.shown !== p) {
+    if (secretive(token) && room.shown !== p) {
       if (m.t !== 'reveal' || p !== m.seat) return invalid()
       room.shown = p
       broadcast()
