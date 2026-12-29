@@ -1,3 +1,10 @@
+# Simple Games 0.4.0
+
+Chess gets friendlier to newcomers.
+
+- Very easy: a new chess CPU level below Easy that plays mostly random moves.
+- Assist mode for chess: on your turn a coach suggests up to three good moves with reasons, marks them on the board, and gives strategy tips for the position. Turn it on when you set up the table.
+
 # Simple Games 0.3.0
 
 Chess arrives, and Harbor Exchange is rebuilt.

@@ -50,6 +50,7 @@ export type BoardProps = {
   targets?: string[]
   last?: { from: string; to: string } | null
   check?: boolean
+  hint?: { from: string; to: string }
   pick: (square: string) => void
 }
 const checkedKing = (fen: string, pieces: Record<string, string>, check?: boolean) =>
@@ -57,7 +58,7 @@ const checkedKing = (fen: string, pieces: Record<string, string>, check?: boolea
     ? Object.keys(pieces).find((sq) => pieces[sq] === (fen.split(' ')[1] === 'w' ? 'K' : 'k'))
     : undefined
 
-function Flat({ fen, bottom, selected, targets = [], last, check, pick }: BoardProps) {
+function Flat({ fen, bottom, selected, targets = [], last, check, hint, pick }: BoardProps) {
   const pieces = squares(fen),
     king = checkedKing(fen, pieces, check)
   const order = Array.from({ length: 64 }, (_, i) => FILES[i % 8] + (8 - Math.floor(i / 8)))
@@ -71,13 +72,20 @@ function Flat({ fen, bottom, selected, targets = [], last, check, pick }: BoardP
         return (
           <button
             key={sq}
-            aria-label={sq + ' ' + name + (targets.includes(sq) ? ', can move here' : '')}
+            aria-label={
+              sq +
+              ' ' +
+              name +
+              (targets.includes(sq) ? ', can move here' : '') +
+              (hint?.from === sq || hint?.to === sq ? ', suggested' : '')
+            }
             aria-pressed={selected === sq}
             className={[
               (FILES.indexOf(sq[0]) + +sq[1]) % 2 ? 'dark' : 'light',
               selected === sq && 'selected',
               targets.includes(sq) && (piece ? 'capture' : 'target'),
               (last?.from === sq || last?.to === sq) && 'last',
+              (hint?.from === sq || hint?.to === sq) && 'hint',
               king === sq && 'check'
             ]
               .filter(Boolean)
@@ -249,7 +257,7 @@ const at = (sq: string, y = 0) => new THREE.Vector3(FILES.indexOf(sq[0]) - 3.5, 
 
 type Scene = { stage: Stage; pieces: THREE.Group; marks: THREE.Group; fen?: string }
 function Solid(props: BoardProps & { fail: () => void }) {
-  const { fen, bottom, selected, targets, last, check } = props
+  const { fen, bottom, selected, targets, last, check, hint } = props
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<Scene>(null)
   const latest = useRef(props)
@@ -361,8 +369,11 @@ function Solid(props: BoardProps & { fail: () => void }) {
         '#146b4e',
         0.85
       )
+    // A square frame, so it reads over the other marks.
+    for (const sq of hint ? [hint.from, hint.to] : [])
+      lay(sq, new THREE.RingGeometry(0.59, 0.7, 4, 1, Math.PI / 4), '#1f6fe0', 0.95)
     stage.draw()
-  }, [fen, selected, targets?.join(), last, check])
+  }, [fen, selected, targets?.join(), last, check, hint?.from, hint?.to])
 
   return (
     <div

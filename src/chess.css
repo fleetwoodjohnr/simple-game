@@ -46,6 +46,12 @@
 .flatboard .capture {
   box-shadow: inset 0 0 0 0.8cqw #146b4e;
 }
+.flatboard .hint::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 0.9cqw solid #1f6fe0;
+}
 .flatboard button:focus-visible {
   outline-offset: -4px;
   z-index: 1;
@@ -120,6 +126,55 @@
 }
 .moves li::marker {
   color: var(--soft);
+}
+.coach {
+  min-height: 250px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.manifest .coach p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-weight: 750;
+  color: var(--ink);
+}
+.coach button {
+  display: block;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: left;
+  font-size: 14px;
+}
+.coach button:hover {
+  background: #efe8d6;
+}
+.coach button[aria-pressed='true'] {
+  border-color: #1f6fe0;
+  box-shadow: inset 3px 0 #1f6fe0;
+}
+.coach small {
+  margin-left: 8px;
+}
+.coach button span {
+  display: block;
+  font-weight: 500;
+}
+.coach ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 14px;
+}
+.coach + .moves {
+  height: 110px;
+}
+.coach li + li {
+  margin-top: 4px;
 }
 .promote .btn {
   flex-direction: column;

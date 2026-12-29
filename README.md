@@ -33,7 +33,9 @@ The [movement report](docs/odds.md) includes the exact two-dice matrix and a sim
 
 ![Chess against the CPU on a 3D board](docs/chess.png)
 
-Play a friend on one screen or in two windows, or play the CPU on Easy, Standard or Hard. All the rules are enforced, including castling, en passant, promotion, repetition and the fifty-move rule. You can resign or offer a draw, turn the board, and switch to a flat 2D board that works from the keyboard. The CPU is a casual opponent, not a tournament engine.
+Play a friend on one screen or in two windows, or play the CPU on Very easy, Easy, Standard or Hard. Very easy plays mostly random moves, for a first game. All the rules are enforced, including castling, en passant, promotion, repetition and the fifty-move rule. You can resign or offer a draw, turn the board, and switch to a flat 2D board that works from the keyboard. The CPU is a casual opponent, not a tournament engine.
+
+Set **Assist mode** to **Moves and strategy** when you set up the table to play with a coach. On each of your turns it lists up to three good moves with a reason for each, marks the first on the board, and gives strategy tips: threats to deal with, the opening you are in, and what to aim for next. Select another suggestion to mark that one instead. You still make every move yourself. In a match between two people, both get advice on their own turn.
 
 ## Learn chess
 
@@ -51,7 +53,7 @@ Playing works offline. Update checks need internet access. Browser guests have n
 
 ## Playing together
 
-1. Choose **Play**. The lobby fills the minimum seats with Standard CPUs. Pick Easy, Standard or Hard separately for each opponent.
+1. Choose **Play**. The lobby fills the minimum seats with Standard CPUs. Pick Easy, Standard or Hard separately for each opponent. Chess adds Very easy.
 2. For one screen, change a CPU to **Local** or choose **Add player**. Name the players. In the card games each person reveals their hand after a handoff.
 3. For separate windows, expand **Invite another window** and choose **Open player window**. Set the guest name in the upper right and choose **Join table**. Guests replace a CPU first. Add more CPUs if desired.
 4. Choose **Start game**. Everyone can see the table. Only the controlling window receives a private hand. Keep other windows out of sight on a shared display.
@@ -70,7 +72,7 @@ Use Node.js 24 and npm. Run `npm ci` and then `npm start` for Electron. For brow
 
 - `npm test` checks rules, private views, handoffs, reconnection and persistence.
 - `npm run odds` regenerates the two matrices, movement report and CPU visit data. `npm run balance` plays 10,000 seeded Harbor Exchange matches for two to six seats.
-- `server/engine.js` is the chess CPU. `npm test` checks its move generator against published node counts and plays every lesson position.
+- `server/engine.js` is the chess CPU, and `src/coach.js` turns its best moves into assist mode's advice in a web worker. `npm test` checks its move generator against published node counts and plays every lesson position.
 - `xvfb-run -a npm run test:feed` checks corrupt and valid downloads and installation on quit using a temporary Linux AppImage fixture.
 - `npm run simulate -- 10` runs 10 complete CPU matches per combination of game, seats, options and difficulty profile.
 - `npm run build`, `npx playwright install chromium --only-shell` and `npm run e2e` exercise the browser interface.

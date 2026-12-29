@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess, type Square } from 'chess.js'
-import { Flag, Handshake, RefreshCw, Grid3x3, Box } from 'lucide-react'
+import { Flag, Handshake, Lightbulb, RefreshCw, Grid3x3, Box } from 'lucide-react'
 import { ChessBoard, useFlat, PieceIcon, pieceNames, squares } from './ChessBoard'
 import { Modal } from './Common'
 import type { ChessProps } from './types'
+import type { advise } from './coach.js'
 import './harbor.css'
 
 const points: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 }
@@ -79,6 +80,21 @@ export function ChessGame({ s, act }: ChessProps) {
   const { selected, targets, pick, chooser } = useMoves(g.fen, mine && !g.offer, (move) =>
     act({ t: 'move', ...move })
   )
+  const coached = !!s.options.assist && mine && !g.offer
+  const [advice, setAdvice] = useState<ReturnType<typeof advise>>()
+  const [idea, show] = useState(0)
+  // The coach thinks for about a second, off the main thread so the board keeps moving.
+  useEffect(() => {
+    if (!coached) return
+    const worker = new Worker(new URL('./coach.worker.js', import.meta.url), { type: 'module' })
+    worker.onmessage = (e) => setAdvice(e.data)
+    worker.postMessage(g.history)
+    return () => {
+      worker.terminate()
+      setAdvice(undefined)
+      show(0)
+    }
+  }, [coached, g.history.length])
   const material = g.captured.reduce(
     (n, c) => n + (c === c.toLowerCase() ? 1 : -1) * points[c.toLowerCase()],
     0
@@ -137,6 +153,7 @@ export function ChessGame({ s, act }: ChessProps) {
           targets={targets}
           last={g.last}
           check={g.check}
+          hint={advice?.moves[idea]}
           pick={pick}
         />
       </div>
@@ -156,6 +173,34 @@ export function ChessGame({ s, act }: ChessProps) {
           </div>
         )}
         {player(bottom)}
+        {!!s.options.assist && !over && (
+          <section className="coach" aria-label="Coach">
+            <p role="status">
+              <Lightbulb size={17} />
+              {advice
+                ? 'Good moves here'
+                : coached
+                  ? 'Looking for ideas…'
+                  : 'Advice appears on your turn'}
+            </p>
+            {advice?.moves.map((m, i) => (
+              <button key={m.san} aria-pressed={i === idea} onClick={() => show(i)}>
+                <b>{m.san}</b>
+                <small>
+                  {m.from} to {m.to}
+                </small>
+                <span>{m.why}</span>
+              </button>
+            ))}
+            {advice && (
+              <ul aria-label="Strategy">
+                {advice.tips.map((tip) => (
+                  <li key={tip}>{tip}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
         <ol className="moves" ref={list} aria-label="Moves">
           {rows.map(([white, black], i) => (
             <li key={i}>

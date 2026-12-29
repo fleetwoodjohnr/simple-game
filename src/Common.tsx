@@ -106,6 +106,10 @@ const rules = {
       'Select a piece, then a highlighted square. Castle by moving the king two squares. En passant and promotion are offered when legal.'
     ],
     [
+      'Assist mode',
+      'Switch it on when you set up the table. On your turn the coach suggests up to three good moves, says why, and gives strategy tips. Select a suggestion to mark it on the board, then make the move yourself.'
+    ],
+    [
       'Draws',
       'Stalemate, too little material, threefold repetition and fifty moves without a capture or pawn move are draws. On your turn you may also offer a draw or resign.'
     ]

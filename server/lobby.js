@@ -288,7 +288,8 @@ export function createLobby(dir, { pace = 700 } = {}) {
           return error('Reconnect or replace the missing player.')
         return start()
       }
-      if (m.t === 'level' && seat?.kind === 'cpu' && levels.includes(m.level)) seat.level = m.level
+      if (m.t === 'level' && seat?.kind === 'cpu' && (meta.levels ?? levels).includes(m.level))
+        seat.level = m.level
       else if (room.resume) return invalid()
       else if (m.t === 'add' && seats.length < meta.maxPlayers) {
         seats.push(m.local ? makeSeat('local', unique('Player ' + (seats.length + 1)), token) : cpu())

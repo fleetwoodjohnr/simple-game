@@ -7,6 +7,7 @@ export const meta = {
   name: 'Chess',
   minPlayers: 2,
   maxPlayers: 2,
+  levels: ['beginner', 'easy', 'standard', 'hard'],
   options: [
     {
       key: 'side',
@@ -16,6 +17,16 @@ export const meta = {
         { v: 0, label: 'White' },
         { v: 1, label: 'Black' },
         { v: 2, label: 'Random' }
+      ]
+    },
+    {
+      // Advice is worked out in each player's own window, by src/coach.js.
+      key: 'assist',
+      label: 'Assist mode',
+      def: 0,
+      choices: [
+        { v: 0, label: 'Off' },
+        { v: 1, label: 'Moves and strategy' }
       ]
     }
   ]

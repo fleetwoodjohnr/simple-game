@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Chess } from 'chess.js'
 import { create, restore, repeats } from '../server/chess.js'
-import { bestMove, perft, position } from '../server/engine.js'
+import { bestMove, perft, position, suggest } from '../server/engine.js'
+import { advise } from '../src/coach.js'
 import { lessons } from '../src/lessons.js'
 
 const table = (options = {}, kind = 'local') => {
@@ -89,7 +90,7 @@ test('the CPU mates in one, takes a free queen and always plays a legal move', (
     assert.deepEqual(bestMove(mate, level), { from: 'd1', to: 'd8' })
   assert.deepEqual(bestMove('4k3/8/8/3q4/8/8/3R4/4K3 w - - 0 1', 'standard'), { from: 'd2', to: 'd5' })
   assert.equal(bestMove('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', 'hard'), null)
-  for (const level of ['easy', 'standard', 'hard']) {
+  for (const level of ['beginner', 'easy', 'standard', 'hard']) {
     const { g } = table({}, 'cpu')
     for (let i = 0; i < (level === 'hard' ? 8 : 40) && !g.over(); i++) {
       const p = g.awaiting()[0]
@@ -104,6 +105,62 @@ test('the CPU converts king and queen, or king and rook, against a lone king', (
       chess.move(bestMove(chess.fen(), 'standard', () => 0.5, repeats(chess)))
     assert.ok(chess.isCheckmate(), fen + ' → ' + chess.fen())
   }
+})
+test('Very easy loses to Easy', () => {
+  let seed = 7
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32
+  let wins = 0
+  for (let n = 0; n < 6; n++) {
+    const chess = new Chess(),
+      strong = n % 2 ? 'w' : 'b'
+    for (let i = 0; i < 200 && !chess.isGameOver(); i++)
+      chess.move(bestMove(chess.fen(), chess.turn() === strong ? 'easy' : 'beginner', random))
+    if (chess.isCheckmate()) wins += chess.turn() === strong ? -1 : 1
+  }
+  assert.ok(wins >= 4, wins + ' of 6')
+})
+test('the coach ranks mate first and explains real features of the position', () => {
+  const quick = { depth: 3, budget: 2000 }
+  const [first, ...rest] = suggest('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', [], quick)
+  assert.deepEqual([first.from, first.to, first.mate], ['d1', 'd8', 1])
+  assert.ok(rest.every((m) => m.score < first.score))
+  const help = (line) => advise(line ? line.split(' ') : [], quick)
+  const why = (line, san) => help(line).moves.find((m) => m.san === san)?.why
+
+  assert.deepEqual(
+    help('')
+      .moves.slice(0, 2)
+      .map((m) => m.san),
+    ['e4', 'd4']
+  )
+  assert.match(help('').tips[0], /centre with a pawn on d4 or e4/)
+  assert.match(why('e4 c5', 'Nf3'), /^Sicilian Defence: /)
+  assert.match(help('e4 e5 Nf3 Nc6 Bc4').tips[0], /^Italian Game: /)
+  const danger = help('e4 e5 Bc4 Nc6 Qh5')
+  assert.match(danger.tips[0], /checkmate with Qxf7#/)
+  assert.ok(danger.moves.every((m) => m.why.startsWith('Stops the checkmate threat.')))
+  const mate = help('e4 e5 Bc4 Nc6 Qh5 Nf6')
+  assert.match(mate.moves[0].why, /^Checkmate/)
+  assert.match(mate.tips.join(), /^You can force checkmate/)
+  assert.ok(help('e4 e5 f4 Qh4+').moves.every((m) => /check/.test(m.why)))
+  assert.ok(help('e4 d5 exd5 Qxd5 Nc3').tips.includes('Your queen on d5 is under attack.'))
+  // The knight takes on c7 with check and also hits the rook on a8.
+  assert.match(why('d4 Nf6 Nc3 a6 Bf4 h6 Nb5 g6', 'Nxc7+'), /Forks the .*(king on e8|rook on a8)/)
+})
+test('the coach offers up to three distinct legal moves throughout a match', () => {
+  let seed = 11
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32
+  const chess = new Chess()
+  for (let i = 0; i < 120 && !chess.isGameOver(); i++) {
+    const { moves, tips } = advise(chess.history(), { depth: 1, budget: 200 })
+    assert.ok(moves.length > 0 && moves.length < 4 && tips.length > 0 && tips.length < 4, chess.fen())
+    assert.equal(new Set(moves.map((m) => m.from + m.to)).size, moves.length)
+    for (const m of moves) assert.ok(m.why && chess.moves().includes(m.san), m.san)
+    // Half the moves are random, to reach untidy positions.
+    const pool = i % 2 ? moves.map((m) => m.san) : chess.moves()
+    chess.move(pool[Math.floor(random() * pool.length)])
+  }
+  assert.deepEqual(advise(['f3', 'e5', 'g4', 'Qh4#']), { moves: [], tips: [] })
 })
 test('every lesson position, line and puzzle solution is legal', () => {
   assert.equal(new Set(lessons.map((l) => l.id)).size, lessons.length)

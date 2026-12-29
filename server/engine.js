@@ -276,60 +276,74 @@ function search(p, depth, alpha, beta, ply, deadline, count) {
 }
 
 const levels = {
+  beginner: { depth: 1, budget: 200, slip: 0.8 },
   easy: { depth: 1, budget: 200, slip: 0.35 },
   standard: { depth: 3, budget: 600, slip: 0 },
   hard: { depth: 20, budget: 900, slip: 0 }
 }
-// `avoid` lists moves that would repeat the position, which a CPU that is ahead should skip.
-export function bestMove(fen, level = 'standard', random = Math.random, avoid = []) {
-  const { depth, budget, slip } = levels[level]
-  const p = position(fen)
-  const moves = generate(p).filter((m) => make(p, m) && (unmake(p, m), true))
-  if (!moves.length) return null
-  const result = (m) => ({
-    from: name(m.from),
-    to: name(m.to),
-    ...(m.promotion && { promotion: 'pnbrqk'[m.promotion - 1] })
-  })
-  if (random() < slip) return result(moves[Math.floor(random() * moves.length)])
-  // Shuffle so equal positions do not always produce the same game.
-  for (let i = moves.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[moves[i], moves[j]] = [moves[j], moves[i]]
-  }
+const legalMoves = (p) => generate(p).filter((m) => make(p, m) && (unmake(p, m), true))
+const result = (m) => ({
+  from: name(m.from),
+  to: name(m.to),
+  ...(m.promotion && { promotion: 'pnbrqk'[m.promotion - 1] })
+})
+// The best `n` moves with their scores, highest first.
+// `avoid` lists moves that would repeat the position, which a side that is ahead should skip.
+function rank(p, moves, { depth, budget }, n, avoid) {
   order(moves, p)
   const deadline = Date.now() + budget,
     count = { n: 0 }
-  let best = moves[0]
+  let best = []
   for (let d = 1; d <= depth; d++) {
-    let top = -Infinity,
-      pick = best
+    const top = []
     try {
       for (const m of moves) {
+        const floor = top[n - 1]?.score ?? -Infinity
         make(p, m)
         let score
         try {
-          score = -search(p, d - 1, -Infinity, -top, 1, d === 1 ? Infinity : deadline, count)
+          score = -search(p, d - 1, -Infinity, -floor, 1, d === 1 ? Infinity : deadline, count)
         } finally {
           unmake(p, m)
         }
         if (avoid.includes(name(m.from) + name(m.to)) && score > -100) score = Math.min(score, -20)
-        if (score > top) {
-          top = score
-          pick = m
-        }
+        if (score <= floor) continue
+        top.push({ m, score })
+        top.sort((a, b) => b.score - a.score)
+        top.length = Math.min(top.length, n)
       }
     } catch (e) {
       if (e !== OUT) throw e
       break
     }
-    best = pick
-    // Search the previous favourite first next time round.
-    moves.splice(moves.indexOf(best), 1)
-    moves.unshift(best)
-    if (top > MATE - 100) break
+    best = top
+    // Search the previous favourites first next time round.
+    const ahead = best.map((x) => x.m)
+    moves = [...ahead, ...moves.filter((m) => !ahead.includes(m))]
+    if (best[0].score > MATE - 100) break
   }
-  return result(best)
+  return best
+}
+export function bestMove(fen, level = 'standard', random = Math.random, avoid = []) {
+  const p = position(fen)
+  const moves = legalMoves(p)
+  if (!moves.length) return null
+  if (random() < levels[level].slip) return result(moves[Math.floor(random() * moves.length)])
+  // Shuffle so equal positions do not always produce the same game.
+  for (let i = moves.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[moves[i], moves[j]] = [moves[j], moves[i]]
+  }
+  return result(rank(p, moves, levels[level], 1, avoid)[0].m)
+}
+// Up to three good moves for the coach. `mate` counts the moves to a forced checkmate.
+export function suggest(fen, avoid = [], limits = levels.hard) {
+  const p = position(fen)
+  return rank(p, legalMoves(p), limits, 3, avoid).map(({ m, score }) => ({
+    ...result(m),
+    score,
+    ...(score > MATE - 100 && { mate: (MATE - score + 1) / 2 })
+  }))
 }
 // Positive when the side to move is better, in hundredths of a pawn.
 export const advantage = (fen) => evaluate(position(fen))
