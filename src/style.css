@@ -457,6 +457,17 @@ details .btn {
   padding: 4px 8px 4px 14px;
   font-size: 14px;
 }
+.phones {
+  margin-top: 10px;
+  min-height: 44px;
+}
+.phones input {
+  width: 18px;
+  height: 18px;
+}
+.url code {
+  overflow-wrap: anywhere;
+}
 .toast,
 .offline {
   padding: 12px 18px;

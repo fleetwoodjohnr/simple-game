@@ -35,7 +35,7 @@ function validAction(id, a) {
   return true
 }
 
-export function createLobby(dir, { pace = 700 } = {}) {
+export function createLobby(dir, { pace = 700, lan, share } = {}) {
   const store = saves(dir),
     clients = new Map()
   let room = null,
@@ -54,7 +54,16 @@ export function createLobby(dir, { pace = 700 } = {}) {
   // Only games with hidden hands need the "pass the screen" step.
   const secretive = (token) => shared(token) && !byId(room.id).open
   function snapshot(token) {
-    const common = { t: 'sync', catalog, saves: store.summaries(), warning, revision }
+    const { remote } = clients.get(token)
+    const common = {
+      t: 'sync',
+      catalog,
+      saves: store.summaries(),
+      warning,
+      revision,
+      remote,
+      lan: remote ? undefined : lan
+    }
     if (!room) return { ...common, phase: 'home' }
     const { id, phase, seats, options, game, host, resume } = room
     const view = {
@@ -169,6 +178,10 @@ export function createLobby(dir, { pace = 700 } = {}) {
   function command(token, m) {
     const error = (text) => send(clients.get(token), { t: 'error', text })
     const invalid = () => error('This action is no longer available.')
+    const { remote } = clients.get(token)
+    if (m.t === 'lan' && !remote) return void share?.(typeof m.on === 'boolean' ? m.on : undefined)
+    // Saved games belong to this computer. Players on other devices only join.
+    if (remote && (!room || m.t === 'recover')) return error('Waiting for the host.')
     if (!room) {
       const mod = byId(m.id)
       if (m.t !== 'open' || !mod) return invalid()
@@ -357,7 +370,14 @@ export function createLobby(dir, { pace = 700 } = {}) {
         schedule()
         return
       }
-      if (clients.get(token) === ws) command(token, m)
+      if (clients.get(token) !== ws) return
+      try {
+        command(token, m)
+      } catch (e) {
+        // A malformed message must not end everyone's game.
+        console.error(e)
+        send(ws, { t: 'error', text: 'This action is no longer available.' })
+      }
     })
     ws.on('error', () => ws.terminate())
     ws.on('close', () => {
@@ -367,5 +387,5 @@ export function createLobby(dir, { pace = 700 } = {}) {
       broadcast()
     })
   }
-  return { attach, stop }
+  return { attach, stop, broadcast }
 }

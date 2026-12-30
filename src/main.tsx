@@ -128,10 +128,18 @@ function App() {
       )}
       {s && !home && !s.hostOnline && (
         <div className="offline row">
-          Host disconnected. <button onClick={() => send({ t: 'recover' })}>Return to library</button>
+          Host disconnected.{' '}
+          {!s.remote && <button onClick={() => send({ t: 'recover' })}>Return to library</button>}
         </div>
       )}
-      {s && home && learning && (
+      {s && home && s.remote && (
+        <main className="handoff panel pad center">
+          <UsersRound size={38} />
+          <h1>Waiting for the host</h1>
+          <p>Choose a game on the computer. The table will appear here.</p>
+        </main>
+      )}
+      {s && home && !s.remote && learning && (
         <Learn
           back={() => learn(false)}
           play={() => {
@@ -141,7 +149,7 @@ function App() {
           }}
         />
       )}
-      {s && home && !learning && (
+      {s && home && !s.remote && !learning && (
         <main className="library frame">
           <div className="heading">
             <i />
@@ -300,14 +308,14 @@ function App() {
           <Rules id={popup.meta.id} />
         </Modal>
       )}
-      {popup?.kind === 'invite' && (
+      {popup?.kind === 'invite' && s && (
         <Modal title="Local multiplayer" close={close}>
           <h3>Share a screen</h3>
           <p>
             Choose a game, then add a player or switch a CPU to Local. Pass the screen when prompted.
           </p>
-          <h3>Use separate windows</h3>
-          <Invite />
+          <h3>Use phones or separate windows</h3>
+          <Invite s={s} send={send} />
         </Modal>
       )}
       {popup?.kind === 'player' && (

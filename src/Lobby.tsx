@@ -82,8 +82,8 @@ export function Lobby({
             )}
             {s.host && (
               <details>
-                <summary>Invite another window</summary>
-                <Invite />
+                <summary>Invite players</summary>
+                <Invite s={s} send={send} />
               </details>
             )}
           </div>
@@ -99,7 +99,7 @@ export function Lobby({
             {s.host
               ? s.resume
                 ? 'Your previous seats are reserved. Reconnect guests or replace them below.'
-                : 'Switch any CPU to a local player to share the screen. Guests can also join in another window.'
+                : 'Switch any CPU to a local player to share the screen. Guests can also join from a phone or another window.'
               : me
                 ? 'You’re seated. Waiting for the host to start.'
                 : 'Join this game in your own window.'}

@@ -1,3 +1,12 @@
+# Simple Games 0.5.0
+
+Phones can join the table.
+
+- Turn on **Let phones join** when you invite players, then open http://simple-games.local on any phone or computer using the same Wi-Fi. The IP address is shown as a backup.
+- This fixes invites that showed an address only the host computer could open.
+- The switch is off until you turn it on, and is remembered after that. There is no password, so use it on networks you trust. Other devices can join a table, but only the host computer can start, resume or replace saved games.
+- On Fedora and other Linux systems with firewalld, the app asks for your password once to let phones through. Windows and macOS may show their own firewall prompt.
+
 # Simple Games 0.4.0
 
 Chess gets friendlier to newcomers.

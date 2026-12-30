@@ -20,6 +20,9 @@ type Session = {
   saves: Partial<Record<Id, { at: number; unreadable: boolean }>>
   warning: string
   revision: number
+  // On another device, which can join a table but not open one.
+  remote: boolean
+  lan?: { on: boolean; busy: boolean; url?: string; ip?: string; blocked?: boolean; error?: string }
   host: boolean
   hostOnline: boolean
   resume: boolean

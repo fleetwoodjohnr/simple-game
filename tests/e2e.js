@@ -6,8 +6,19 @@ import { join } from 'node:path'
 import assert from 'node:assert/strict'
 
 const dir = mkdtempSync(join(tmpdir(), 'simple-games-test-'))
-const server = await serve(dir, 0, { pace: 100 })
-const browser = await chromium.launch()
+// Stands in for the firewall and mDNS, so this never prompts or announces anything.
+const network = {
+  ports: [0],
+  announce: () => () => {},
+  addressFor: async () => '127.0.0.1',
+  firewall: async () => null,
+  allow: async () => {},
+  disallow: async () => {}
+}
+const server = await serve(dir, 0, { pace: 100, network })
+const browser = await chromium.launch({
+  args: ['--host-resolver-rules=MAP simple-games.local 127.0.0.1']
+})
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } })
 // Generous: software-rendered WebGL is slow on busy CI machines.
 ctx.setDefaultTimeout(20000)
@@ -191,6 +202,31 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log('Learn chess and offline assets passed')
+
+  await host.goto(server.url)
+  await hit('Local multiplayer')
+  await host.getByLabel('Let phones join').click()
+  const address = await host.locator('.url code').textContent()
+  assert.match(address, /^http:\/\/simple-games\.local:\d+$/)
+  await hit('Close dialog')
+  const pocket = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const phone = await pocket.newPage()
+  phone.setDefaultTimeout(20000)
+  phone.on('pageerror', (err) => errors.push(err.message))
+  await phone.goto(address)
+  await phone.getByText('Waiting for the host').waitFor()
+  assert.equal(await phone.locator('.tile').count(), 0)
+  await hit('New Hearts game')
+  await hit('Set up new game')
+  await hit('Join table', phone)
+  await phone.getByText('You’re seated').waitFor()
+  await hit('Start game')
+  for (const i of [0, 1, 2]) await phone.locator('.hand button').nth(i).tap()
+  await button('Pass 3/3', phone).tap()
+  await phone.getByText('Waiting for passes').waitFor()
+  assert.ok(await phone.evaluate(() => document.body.scrollWidth <= innerWidth))
+  assert.deepEqual(errors, [])
+  console.log('Phone joining by name passed')
 } finally {
   await browser.close()
   server.close()

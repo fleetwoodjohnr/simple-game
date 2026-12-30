@@ -139,11 +139,16 @@ export function RulesButton({ name, open }: { name: string; open: () => void }) 
     </button>
   )
 }
-export function Invite() {
+export function Invite({ s, send }: { s: State; send: Send }) {
   const [msg, set] = useState('')
+  const { on, busy, url = '', ip, blocked, error } = s.lan ?? { on: false, busy: false }
+  // The network may have changed since the address was last worked out.
+  useEffect(() => {
+    if (on) send({ t: 'lan' })
+  }, [])
   async function copy() {
     try {
-      await navigator.clipboard.writeText(location.origin)
+      await navigator.clipboard.writeText(url)
       set('Copied')
     } catch {
       set('Select the address to copy')
@@ -152,17 +157,52 @@ export function Invite() {
   }
   return (
     <>
-      <p>
-        Open this address in another browser tab on this computer. Choose <strong>Join table</strong>{' '}
-        before the host starts the game.
-      </p>
-      <div className="url row spread">
-        <code>{location.origin}</code>
-        <button className="icon" aria-label="Copy link" onClick={copy}>
-          {msg === 'Copied' ? <Check /> : <Copy size={18} />}
-        </button>
-      </div>
-      {msg && <small role="status">{msg}</small>}
+      <label className="row phones">
+        <input
+          type="checkbox"
+          checked={on}
+          disabled={busy}
+          onChange={(e) => send({ t: 'lan', on: e.target.checked })}
+        />
+        Let phones join
+      </label>
+      {on && url ? (
+        <>
+          <p>
+            On a phone or computer using the same Wi-Fi, open this address in the browser. Choose{' '}
+            <strong>Join table</strong> before the host starts the game.
+          </p>
+          <div className="url row spread">
+            <code>{url}</code>
+            <button className="icon" aria-label="Copy link" onClick={copy}>
+              {msg === 'Copied' ? <Check /> : <Copy size={18} />}
+            </button>
+          </div>
+          {msg && <small role="status">{msg}</small>}
+          {ip && (
+            <small>
+              If that does not open, try <code>{ip}</code>
+            </small>
+          )}
+        </>
+      ) : (
+        <p>
+          Anyone on your Wi-Fi can then take a seat, without a password. Your computer may ask you to
+          allow it.
+        </p>
+      )}
+      {busy ? (
+        <p role="status">Checking the network. Answer any permission prompt to continue.</p>
+      ) : (
+        on &&
+        blocked && (
+          <div className="offline row" role="alert">
+            Your firewall is blocking phones.
+            <button onClick={() => send({ t: 'lan', on: true })}>Allow</button>
+          </div>
+        )
+      )}
+      {error && <p role="alert">{error}</p>}
       <a className="btn primary" href="/" target="_blank" rel="noopener">
         <ExternalLink size={18} /> Open player window
       </a>

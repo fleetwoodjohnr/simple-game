@@ -1,6 +1,6 @@
 # Simple Games
 
-An offline desktop collection for Linux, Windows and macOS. Play against CPUs, share a screen, or open several browser windows on the same computer.
+An offline desktop collection for Linux, Windows and macOS. Play against CPUs, share a screen, or let friends join from their phones over your Wi-Fi.
 
 [Download Simple Games](https://github.com/fleetwoodjohnr/simple-game/releases/latest)
 
@@ -55,10 +55,19 @@ Playing works offline. Update checks need internet access. Browser guests have n
 
 1. Choose **Play**. The lobby fills the minimum seats with Standard CPUs. Pick Easy, Standard or Hard separately for each opponent. Chess adds Very easy.
 2. For one screen, change a CPU to **Local** or choose **Add player**. Name the players. In the card games each person reveals their hand after a handoff.
-3. For separate windows, expand **Invite another window** and choose **Open player window**. Set the guest name in the upper right and choose **Join table**. Guests replace a CPU first. Add more CPUs if desired.
+3. For phones, expand **Invite players** and turn on **Let phones join**. On a phone using the same Wi-Fi, open **http://simple-games.local**. For another window on this computer, choose **Open player window**. Set the guest name in the upper right and choose **Join table**. Guests replace a CPU first. Add more CPUs if desired.
 4. Choose **Start game**. Everyone can see the table. Only the controlling window receives a private hand. Keep other windows out of sight on a shared display.
 
-The desktop app hosts one table on a temporary port bound to 127.0.0.1. The invite works only on that computer while the app is open. Play with trusted local users. The app has no accounts, and anyone using the same computer can access the local save files.
+The app has no accounts. Until you turn on **Let phones join**, it accepts connections only from this computer. While it is on, anyone on your network can open the address and take a seat, so use it on networks you trust. Other devices can only join: starting, resuming and replacing saved games stays on the host computer. The switch is remembered until you turn it off.
+
+### If a phone cannot connect
+
+- Check that it is on the same Wi-Fi as the computer, not mobile data or a guest network. Some public and guest networks keep devices apart.
+- Type the whole address, including `http://`. If the name does not open, use the IP address shown below it. Android 11 and older cannot open `.local` names.
+- On Fedora and other systems with firewalld, turning on the switch asks for your password once. It allows mDNS and redirects port 80 to the game's port, 47646, in the current firewall zone. Turning the switch off removes the redirect and leaves mDNS allowed. If you move to a network in another zone, choose **Allow** when the app says the firewall is blocking phones.
+- On Linux without firewalld, or if something else uses port 80, the address ends in `:47646`. With another firewall, allow TCP 47646 and UDP 5353 yourself.
+- On Windows and macOS, allow Simple Games when the system firewall asks. On Windows, choose private networks.
+- Only one computer on a network can use the name at a time. Use the IP address for a second one.
 
 ## Saves and disconnections
 
