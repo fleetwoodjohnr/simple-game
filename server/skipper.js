@@ -32,7 +32,7 @@ export function choose(s, p, level, assets, random) {
     if (redeem !== undefined) return { t: 'redeem', i: redeem }
     const upgrades = a.upgrade.filter((i) => cash >= board[i].build + (easy ? 250 : reserve))
     if (!upgrades.length) return
-    // Houses are scarce: finish one district up to hotels before spreading to the next.
+    // Finish one district up to hotels before spreading to the next.
     upgrades.sort((i, j) => lots[j].level - lots[i].level || (hard ? visits[j] - visits[i] : 0))
     return { t: 'upgrade', i: upgrades[0] }
   }

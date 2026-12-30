@@ -106,6 +106,11 @@ export type Voyage = {
   doubles: number
   rollId: number
   pot: number
+  // Payments made by the latest move. `from` and `to` are seats, 'bank' or 'pot'.
+  flow: {
+    id: number
+    list: { from: number | string; to: number | string; amount: number; reason: string }[]
+  }
   players: { cash: number; out: boolean; pos: number; passes: string[]; token: number; jail: number }[]
   lots: { owner: number; level: number; mortgaged: boolean }[]
   auction?: { site: number; bidder: number; high: number; price: number }

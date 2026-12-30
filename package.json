@@ -2,7 +2,7 @@
   "name": "simple-games",
   "productName": "Simple Games",
   "description": "Classic card and board games for one computer, with friends or CPUs.",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "type": "module",
   "private": true,
   "author": "Simple Games contributors",

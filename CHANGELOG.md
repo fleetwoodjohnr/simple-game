@@ -1,3 +1,14 @@
+# Simple Games 0.6.0
+
+Harbor Exchange gives you more choice, and shows where the money goes.
+
+- Pass on a property: when you land on an open site you can now buy it, auction it, or pass and leave it unowned. The No auctions house rule still removes auctions altogether.
+- The bank no longer runs out of houses or hotels. A property still holds up to four houses, then one hotel.
+- The new Properties window replaces the Deeds list and opens on anyone's turn. See every captain's properties by district, what is missing and who has it, current rents and the rent after the next building. Build, sell and mortgage from the same place on your turn.
+- See payments happen: coins cross the board, each boat shows what it gained or paid, and the panel says who paid whom and why. Cash totals now change when the boat arrives, not before.
+- CPU turns pause a little longer after a payment, and wait for long card trips to finish.
+- Matches saved in 0.3.0 or later can be resumed.
+
 # Simple Games 0.5.1
 
 - Chess lesson progress, the mute setting and the 2D or 3D board choice are now kept when you close the desktop app. Earlier versions started fresh each time.

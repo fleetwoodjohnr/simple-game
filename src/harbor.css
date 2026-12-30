@@ -150,7 +150,52 @@
   font-size: 18px;
 }
 .tools {
-  margin-top: 10px;
+  margin-top: 12px;
+}
+.tools .btn {
+  padding: 9px;
+  min-height: 44px;
+  gap: 7px;
+  font-size: 15px;
+}
+.slip {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: #fbf0d2;
+  border: 1px solid #e3cf9b;
+  animation: arrive 0.35s;
+}
+.slip li {
+  padding: 6px 0;
+  font-size: 15px;
+}
+.slip li + li {
+  border-top: 1px solid #e3cf9b;
+}
+.slip .row {
+  gap: 6px;
+  min-width: 0;
+}
+.slip .row > svg {
+  flex-shrink: 0;
+}
+.slip span.row {
+  overflow-wrap: anywhere;
+}
+.slip span svg {
+  width: 24px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.slip b {
+  margin-left: auto;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.slip small {
+  display: block;
 }
 .offer-head {
   border-top: 10px solid;
@@ -183,12 +228,27 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 45%;
+  flex: 1 1 60px;
 }
-.captain > span:nth-last-child(2) {
+.captain .money {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
   font-weight: 750;
+}
+.money b {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 12px;
+  color: white;
+  font-size: 13px;
+  animation: arrive 0.35s;
+}
+.gain {
+  background: #1c7a4c;
+}
+.loss {
+  background: #b3322a;
 }
 .captain .deeds {
   flex-basis: 100%;
@@ -316,13 +376,97 @@
 .chip:hover {
   background: #ead2a1;
 }
-.holding {
-  padding: 10px 0 10px 10px;
-  border-bottom: 1px solid var(--line);
-  border-left: 6px solid;
+dialog:has(.portfolio) {
+  width: min(1000px, 94%);
 }
-.holding small {
+.modal:has(.portfolio) > .spread {
+  margin-bottom: 10px;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tabs button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-bottom: 4px solid;
+  border-radius: 9px;
+  font-size: 15px;
+}
+.tabs button:hover {
+  background: #efe8d6;
+}
+.tabs [aria-pressed='true'] {
+  background: #f6e6c2;
+  font-weight: 700;
+}
+.sets {
+  columns: 270px;
+  column-gap: 12px;
+}
+.modal .set {
+  break-inside: avoid;
+  margin: 0 0 12px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.modal .set.whole {
+  border-color: var(--gold);
+}
+.modal .set h3 {
+  margin: 0;
+  padding: 7px 12px;
+  color: white;
+  font:
+    700 15px DM,
+    sans-serif;
+  text-shadow: 0 1px 2px #0008;
+}
+.lot {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.modal .lot .spread {
+  margin: 0;
+}
+.lot small {
   display: block;
+}
+.lot .chip {
+  margin-top: 6px;
+  padding: 8px;
+  font-size: 13px;
+}
+.modal .lot.missing {
+  margin: 0;
+  color: var(--soft);
+  background: #f3ecdb;
+  font-size: 14px;
+}
+.modal .set p {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.homes {
+  display: flex;
+  gap: 3px;
+}
+.homes i {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: #2c8b57;
+}
+.homes .hotel {
+  width: 26px;
+  background: #c4372b;
 }
 .flexwrap {
   flex-wrap: wrap;
@@ -371,6 +515,12 @@
 @keyframes turn-over {
   from {
     transform: perspective(360px) rotateY(84deg);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
   }
 }
 @keyframes jackpot {

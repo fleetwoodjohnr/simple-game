@@ -68,9 +68,7 @@ export const tokens = ['Sloop', 'Tugboat', 'Schooner', 'Ferry', 'Cruiser', 'Traw
 export const colors = ['#c53733', '#225aaf', '#863497', '#127449', '#b35208', '#3b3944']
 export const START_CASH = 1500,
   SALARY = 200,
-  BOND = 50,
-  HOUSES = 32,
-  HOTELS = 12
+  BOND = 50
 export const JAIL = 10,
   ANCHORAGE = 20
 
@@ -146,10 +144,6 @@ export function rent(lots, i, total = 7) {
   const count = owner < 0 ? 1 : owned(lots, i, kind)
   return kind === 'ferry' ? 25 * 2 ** (count - 1) : total * (count === 2 ? 10 : 4)
 }
-export const supply = (lots) => ({
-  houses: HOUSES - lots.reduce((n, l) => n + (l.level < 5 ? l.level : 0), 0),
-  hotels: HOTELS - lots.filter((l) => l.level === 5).length
-})
 export const worth = (lots, players, p) =>
   lots.reduce(
     (sum, l, i) =>

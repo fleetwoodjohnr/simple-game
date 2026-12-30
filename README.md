@@ -21,11 +21,11 @@ Select the book next to a game for its rules. The times on the library tiles are
 
 A property-trading game with the classic rules on an original harbor board: 40 spaces, eight colour districts, four ferry lines, two utilities, houses and hotels, auctions, trades, mortgages and jail. Each captain starts with $1500 and collects $200 for passing Home Port.
 
-Press **Roll dice** or the space bar. Select any space to see its title deed and to build, sell or mortgage. **Deeds** lists everything you own and **Trade** makes an offer. Drag the board to turn it, scroll to zoom, or switch to the top view. **All spaces** below the board lists every square for keyboard use.
+Press **Roll dice** or the space bar. Select any space to see its title deed and to build, sell or mortgage. When you land on an open site you can buy it, auction it, or pass and leave it unowned. **Properties** opens at any time and shows what each captain owns by district, what is missing, and on your turn the buttons to build, sell or mortgage. **Trade** makes an offer. When money changes hands, coins cross the board and the panel shows who paid whom and why. Drag the board to turn it, scroll to zoom, or switch to the top view. **All spaces** below the board lists every square for keyboard use.
 
 The host can set starting cash and a 20 or 40 round limit, and switch on house rules: a Free Anchorage jackpot, double pay for landing on Home Port, no auctions, and no rent from jailed owners.
 
-Two simplifications: only the player whose turn it is can propose a trade, and houses in short supply go to whoever builds first.
+Two differences from the classic rules: only the player whose turn it is can propose a trade, and the bank never runs out of houses or hotels.
 
 The [movement report](docs/odds.md) includes the exact two-dice matrix and a simulation of one million turns. Hard CPUs use the landing frequencies to value sites.
 

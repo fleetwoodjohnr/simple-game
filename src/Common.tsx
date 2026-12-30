@@ -73,11 +73,11 @@ const rules = {
     ],
     [
       'Buy and collect',
-      'Buy an open site you land on, or auction it to the highest bidder. Visitors pay rent. Owning a whole colour district doubles bare rent. Ferry lines earn $25, $50, $100 or $200 by how many you own. Utilities earn 4× the dice, or 10× with both.'
+      'When you land on an open site you can buy it, auction it to the highest bidder, or pass and leave it unowned. Visitors pay rent. Owning a whole colour district doubles bare rent. Ferry lines earn $25, $50, $100 or $200 by how many you own. Utilities earn 4× the dice, or 10× with both.'
     ],
     [
       'Build',
-      'With a whole district you may add houses, then a hotel, evenly across its sites. There are only 32 houses and 12 hotels. Buildings sell back for half.'
+      'With a whole district you may add houses, then a hotel, evenly across its sites. The bank never runs out of either. Buildings sell back for half. Open Properties at any time to see what everyone owns and what each district still needs.'
     ],
     [
       'Trade and borrow',

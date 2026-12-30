@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { create, restore } from '../server/harbor.js'
-import { board, groups, payoff, rent, supply, JAIL, START_CASH, SALARY } from '../server/board.js'
+import { board, groups, payoff, rent, JAIL, START_CASH, SALARY } from '../server/board.js'
 import { decks } from '../server/voyage.js'
 import { saves } from '../server/saves.js'
 
@@ -80,7 +80,12 @@ test('buying, rent, doubles and the salary for passing Home Port', () => {
   move(g, 'end')
   roll(1, 2)
   assert.equal(s.players[1].cash, START_CASH - 4)
+  assert.deepEqual(g.pub().flow.list, [{ from: 1, to: 0, amount: 4, reason: 'rent for Fish Hall' }])
+  // A refused move leaves the payment on show, and the next real one clears it.
+  refused(g, 'roll')
+  assert.equal(s.flow.list.length, 1)
   move(g, 'end')
+  assert.deepEqual(s.flow.list, [])
   turn(35)
   roll(3, 3)
   assert.equal(p.cash, START_CASH - 60 + 4 + SALARY)
@@ -109,7 +114,7 @@ test('district, ferry and utility rents', () => {
   s.lots[FRESH].owner = 1
   assert.equal(rent(s.lots, TIDAL, 9), 90)
 })
-test('building is even, limited by supply and locks mortgages', () => {
+test('building is even and locks mortgages', () => {
   const { s, g, p } = table()
   refused(g, 'upgrade', { i: NET_LOFT })
   for (const i of groups[0]) s.lots[i].owner = 0
@@ -119,7 +124,6 @@ test('building is even, limited by supply and locks mortgages', () => {
       if (i === NET_LOFT) refused(g, 'upgrade', { i })
     }
   assert.equal(rent(s.lots, NET_LOFT), 250)
-  assert.deepEqual(supply(s.lots), { houses: 32, hotels: 10 })
   refused(g, 'mortgage', { i: NET_LOFT })
   for (let level = 5; level > 0; level--) for (const i of groups[0]) move(g, 'demolish', { i })
   assert.equal(p.cash, START_CASH - 500 + 250)
@@ -127,19 +131,17 @@ test('building is even, limited by supply and locks mortgages', () => {
   assert.equal(payoff(NET_LOFT), 33)
   refused(g, 'upgrade', { i: FISH_HALL })
   move(g, 'redeem', { i: NET_LOFT })
-  // With no houses left, a hotel can only be cleared along with its whole district.
-  for (const i of groups[0]) s.lots[i].level = 5
-  for (const i of [...groups[1], ...groups[2], ...groups[3]]) s.lots[i] = { owner: 1, level: 3 }
-  s.lots[groups[4][0]] = { owner: 1, level: 3 }
-  s.lots[groups[4][1]] = { owner: 1, level: 2 }
-  assert.equal(supply(s.lots).houses, 0)
-  const cash = p.cash
+})
+test('the bank never runs out of houses or hotels', () => {
+  const { s, g, p } = table()
+  p.cash = 1e6
+  for (const i of groups.flat()) s.lots[i].owner = 0
+  for (let level = 1; level <= 5; level++) for (const i of groups.flat()) move(g, 'upgrade', { i })
+  assert.ok(groups.flat().every((i) => s.lots[i].level === 5))
+  refused(g, 'upgrade', { i: NET_LOFT })
   move(g, 'demolish', { i: NET_LOFT })
-  assert.deepEqual(
-    groups[0].map((i) => s.lots[i].level),
-    [0, 0]
-  )
-  assert.equal(p.cash, cash + 250)
+  assert.equal(s.lots[NET_LOFT].level, 4)
+  assert.equal(s.lots[FISH_HALL].level, 5)
 })
 test('jail: three doubles, visiting, the fee, a pass and the third miss', () => {
   const { s, g, p, roll, turn } = table()
@@ -237,6 +239,15 @@ test('bankruptcy to the bank auctions the estate', () => {
   assert.equal(saved.state.turn, 1)
   assert.equal(saved.state.phase, 'roll')
 })
+test('a captain can pass on a property and nobody gets it', () => {
+  const { s, g, roll } = table()
+  roll(1, 2)
+  move(g, 'skip')
+  assert.equal(s.lots[FISH_HALL].owner, -1)
+  assert.equal(s.auction, null)
+  assert.deepEqual(g.awaiting(), [0])
+  assert.equal(s.phase, 'manage')
+})
 test('auctions take any of three raises and pass the site to the last bidder', () => {
   const { s, g, roll } = table({}, 3)
   roll(1, 2)
@@ -268,7 +279,36 @@ test('trades work before rolling, move mortgaged deeds with interest and can be 
   assert.equal(p.cash, START_CASH + 35)
   assert.equal(s.players[1].cash, START_CASH - 35 - 3)
   assert.deepEqual([s.lots[NET_LOFT].owner, s.lots[REEF].owner], [1, 0])
+  assert.deepEqual(s.flow.list, [
+    { from: 1, to: 0, amount: 35, reason: 'trade' },
+    { from: 1, to: 'bank', amount: 3, reason: 'mortgage interest' }
+  ])
   assert.equal(s.phase, 'roll')
+})
+test('every cash change in a CPU match is a recorded payment', () => {
+  let seed = 7
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const config = {
+    random,
+    options: { jackpot: 1 },
+    seats: ['A', 'B', 'C', 'D'].map((name) => ({ name }))
+  }
+  const g = create(config),
+    s = g.state
+  while (!g.over()) {
+    const cash = s.players.map((p) => p.cash),
+      pot = s.pot,
+      seat = g.awaiting()[0]
+    assert.deepEqual(g.act(seat, g.botAct(seat)), {})
+    const sum = (who) =>
+      s.flow.list.reduce(
+        (n, m) => n + (m.to === who ? m.amount : 0) - (m.from === who ? m.amount : 0),
+        0
+      )
+    s.players.forEach((p, i) => assert.equal(p.cash - cash[i], sum(i)))
+    assert.equal(s.pot - pot, sum('pot'))
+    assert.ok(s.flow.list.every((m) => m.amount > 0 && m.reason))
+  }
 })
 test('house rule: jackpot collects taxes and fees; without it they leave the game', () => {
   for (const jackpot of [0, 1]) {
@@ -326,6 +366,9 @@ test('matches survive the save store, and saves from older boards are retired', 
   saves(dir).save({ id: 'harbor', options: config.options, seats, game: g })
   const data = saves(dir).load('harbor')
   assert.deepEqual(restore(data, data.state).pub(), g.pub())
+  // Saves from before payments were recorded still open.
+  const { flow, ...older } = data.state
+  assert.deepEqual(restore(data, older).pub().flow, { id: 0, list: [] })
   writeFileSync(
     join(dir, 'harbor.json'),
     JSON.stringify({ ...data, state: { ...data.state, edition: 2 } })

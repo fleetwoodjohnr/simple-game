@@ -1,5 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Dices, Handshake, Flag, Building2, Coins, LockKeyhole, ChevronRight } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import {
+  ArrowRight,
+  Dices,
+  Handshake,
+  Flag,
+  Building2,
+  Coins,
+  LockKeyhole,
+  ChevronRight
+} from 'lucide-react'
 import {
   board,
   groups,
@@ -8,12 +17,12 @@ import {
   rent,
   payoff,
   mortgageValue,
-  supply,
+  owned,
   worth,
   BOND,
   SALARY
 } from '../server/board.js'
-import { HarborBoard, voyageTime } from './HarborBoard'
+import { HarborBoard, voyageTime, received, paid } from './HarborBoard'
 import { EventArt, ShipIcon } from './PortArt'
 import { Modal } from './Common'
 import type { PortProps, Estate, Voyage } from './types'
@@ -27,10 +36,7 @@ function label(g: Voyage, t: (typeof developable)[number], i: number) {
   if (t === 'upgrade') return (g.lots[i].level === 4 ? 'Build hotel · $' : 'Build house · $') + b.build
   if (t === 'mortgage') return 'Mortgage · +$' + mortgageValue(i)
   if (t === 'redeem') return 'Redeem · $' + payoff(i)
-  const whole = g.lots[i].level === 5 && supply(g.lots).houses < 4
-  return whole
-    ? 'Clear district · +$' + (groups[b.group].reduce((n, j) => n + g.lots[j].level, 0) * b.build) / 2
-    : 'Sell ' + (g.lots[i].level === 5 ? 'hotel' : 'house') + ' · +$' + b.build / 2
+  return 'Sell ' + (g.lots[i].level === 5 ? 'hotel' : 'house') + ' · +$' + b.build / 2
 }
 function Develop({ s, act, i }: PortProps & { i: number }) {
   return (
@@ -128,42 +134,119 @@ function Deed({ s, act, i }: PortProps & { i: number }) {
   )
 }
 
-function Holdings({ s, act, close }: { close: () => void } & PortProps) {
-  const { pub: g, you } = s
-  const debt = g.phase === 'debt' ? g.debts[0] : undefined
-  const ids = g.lots.flatMap((l, i) => (l.owner === you ? [i] : []))
-  const left = supply(g.lots)
+// Every set of spaces that earns more together: the districts, then the ferries and utilities.
+const sets = [
+  ...groups,
+  ...['ferry', 'utility'].map((kind) => board.flatMap((b, i) => (b.kind === kind ? [i] : [])))
+]
+const setName = (i: number) =>
+  board[i].district || (board[i].kind === 'ferry' ? 'Ferry lines' : 'Utilities')
+function buildNote(g: Voyage, set: number[], seat: number) {
+  const { kind, build } = board[set[0]]
+  if (kind !== 'site') return ''
+  if (set.some((i) => g.lots[i].owner !== seat)) return `Own all ${set.length} to build.`
+  if (set.some((i) => g.lots[i].mortgaged)) return 'Redeem every mortgage to build.'
+  if (set.every((i) => g.lots[i].level === 5)) return 'Fully built.'
+  return `Each house or hotel costs $${build}. Build evenly.`
+}
+// Everything a captain owns, set by set, with what is missing from each.
+function Properties({ s, act, seat, close }: PortProps & { seat: number; close: () => void }) {
+  const [tab, open] = useState(seat)
+  const { pub: g, you } = s,
+    player = g.players[tab]
+  const debt = owing(s)
+  const yours = s.seats[tab].mine,
+    ready = tab === you && s.awaiting[0] === you && g.phase !== 'auction' && g.phase !== 'trade'
+  const held = sets.filter((set) => set.some((i) => g.lots[i].owner === tab))
+  const earns = (i: number) => {
+    const { mortgaged, level } = g.lots[i],
+      { kind, rents } = board[i]
+    if (mortgaged) return 'Mortgaged, no rent'
+    if (kind === 'utility') return `Rent ${owned(g.lots, i, kind) === 2 ? 10 : 4} × dice`
+    const next = s.priv?.upgrade.includes(i) ? ` · next $${rents[level + 1]}` : ''
+    return `Rent $${due(g, i)}${yours ? next : ''}`
+  }
   return (
-    <Modal title={debt ? 'Raise funds' : 'Your deeds'} close={close}>
-      <div className="cashline">
-        {debt
-          ? 'Still short $' + Math.max(0, debt.amount - g.players[you].cash)
-          : 'Cash $' + g.players[you].cash}
-        <small>
-          {left.houses} houses and {left.hotels} hotels left
-        </small>
+    <Modal title={debt ? 'Raise funds' : 'Properties'} close={close}>
+      <div className="portfolio">
+        <div className="tabs" role="group" aria-label="Captain">
+          {s.seats.map((x, i) => (
+            <button
+              key={i}
+              aria-pressed={i === tab}
+              style={{ borderColor: colors[i] }}
+              onClick={() => open(i)}
+            >
+              <span className="flag" style={{ backgroundColor: colors[i] }}>
+                {i + 1}
+              </span>
+              {x.name}
+            </button>
+          ))}
+        </div>
+        <div className="cashline">
+          {debt && tab === you
+            ? 'Still short $' + Math.max(0, debt.amount - player.cash)
+            : player.out
+              ? 'Out of the game'
+              : `Cash $${player.cash} · worth $${worth(g.lots, g.players, tab)}`}
+          <small>
+            {[
+              !player.out && 'At ' + board[player.pos].name,
+              ...player.passes.map((k) => deck(k) + ' release pass'),
+              yours && !ready && !player.out && 'You can build, sell and mortgage on your turn'
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
+        </div>
+        {!held.length && <p>No properties{player.out ? '' : ' yet'}.</p>}
+        <div className="sets">
+          {held.map((set) => {
+            const count = set.filter((i) => g.lots[i].owner === tab).length
+            return (
+              <section key={set[0]} className={'set' + (count === set.length ? ' whole' : '')}>
+                <h3 className="row spread" style={{ background: board[set[0]].color }}>
+                  {setName(set[0])}
+                  <span>
+                    {count} of {set.length}
+                  </span>
+                </h3>
+                {set.map((i) => {
+                  const { owner, level: n } = g.lots[i]
+                  return owner === tab ? (
+                    <div key={i} className="lot">
+                      <div className="row spread">
+                        <strong>{board[i].name}</strong>
+                        {n > 0 && (
+                          <span className="homes" role="img" aria-label={level(n)} title={level(n)}>
+                            {n === 5 ? (
+                              <i className="hotel" />
+                            ) : (
+                              [...Array(n)].map((_, k) => <i key={k} />)
+                            )}
+                          </span>
+                        )}
+                      </div>
+                      <small>{earns(i)}</small>
+                      {tab === you && <Develop s={s} act={act} i={i} />}
+                    </div>
+                  ) : (
+                    <div key={i} className="lot missing row spread">
+                      {board[i].name}
+                      <small>{owner < 0 ? 'Unowned · $' + board[i].price : s.seats[owner].name}</small>
+                    </div>
+                  )
+                })}
+                {yours && !debt && buildNote(g, set, tab) && <p>{buildNote(g, set, tab)}</p>}
+              </section>
+            )
+          })}
+        </div>
+        <button className="btn primary" onClick={close}>
+          Done
+        </button>
       </div>
-      {ids.map((i) => {
-        const l = g.lots[i],
-          b = board[i]
-        return (
-          <div key={i} className="holding" style={{ borderLeftColor: b.color }}>
-            <strong>{b.name}</strong>
-            <small>
-              {b.district || 'Service'} · {l.mortgaged ? 'Mortgaged' : '$' + due(g, i) + ' rent'}
-              {l.level ? ' · ' + level(l.level) : ''}
-            </small>
-            <Develop s={s} act={act} i={i} />
-          </div>
-        )
-      })}
-      <p>
-        Own a whole district to build. Houses go up and come down evenly. Sell a district’s buildings
-        before mortgaging or trading it.
-      </p>
-      <button className="btn primary" onClick={close}>
-        Done
-      </button>
     </Modal>
   )
 }
@@ -254,13 +337,11 @@ function TradeForm({ s, act, close }: PortProps & { close: () => void }) {
 }
 
 function Decision({ s, act }: PortProps) {
-  const [modal, set] = useState<'trade' | 'holdings'>()
   const { pub: g, you, seats } = s,
     { phase, players, turn, auction: a, trade: t, event } = g
   const who = s.awaiting[0],
     mine = who === you,
     player = players[turn]
-  const close = () => set(undefined)
   if (who === undefined) return null
   const waiting = (
     <p className="waiting" role="status">
@@ -285,31 +366,8 @@ function Decision({ s, act }: PortProps) {
       </div>
     )
   if (!mine) return waiting
-  const mayManage = you === turn && ['roll', 'buy', 'manage', 'debt'].includes(phase)
-  const owns = g.lots.some((l) => l.owner === you)
-  const tools = (
-    <>
-      {(mayManage || phase === 'debt') && (
-        <div className="row tools">
-          <button className="btn" disabled={!owns} onClick={() => set('holdings')}>
-            <Building2 size={18} />
-            {phase === 'debt' ? 'Raise funds' : 'Deeds'}
-          </button>
-          {mayManage && (
-            <button className="btn" onClick={() => set('trade')}>
-              <Handshake size={18} />
-              Trade
-            </button>
-          )}
-        </div>
-      )}
-      {modal === 'holdings' && <Holdings s={s} act={act} close={close} />}
-      {modal === 'trade' && mayManage && <TradeForm s={s} act={act} close={close} />}
-    </>
-  )
-  let body
   if (phase === 'roll')
-    body = (
+    return (
       <>
         {player.jail > 0 && (
           <>
@@ -333,10 +391,10 @@ function Decision({ s, act }: PortProps) {
         </button>
       </>
     )
-  else if (phase === 'buy') {
+  if (phase === 'buy') {
     const i = player.pos,
       b = board[i]
-    body = (
+    return (
       <>
         <div className="offer-head" style={{ borderTopColor: b.color }}>
           <h3>{b.name}</h3>
@@ -351,13 +409,21 @@ function Decision({ s, act }: PortProps) {
         >
           Buy for ${b.price}
         </button>
-        <button className="btn" onClick={() => act({ t: g.rules.noAuction ? 'skip' : 'auction' })}>
-          {g.rules.noAuction ? 'Leave it' : 'Auction'}
-        </button>
+        <div className="row">
+          {!g.rules.noAuction && (
+            <button className="btn" onClick={() => act({ t: 'auction' })}>
+              Auction
+            </button>
+          )}
+          <button className="btn" onClick={() => act({ t: 'skip' })}>
+            Pass
+          </button>
+        </div>
       </>
     )
-  } else if (a)
-    body = (
+  }
+  if (a)
+    return (
       <>
         <h3>Auction · {board[a.site].name}</h3>
         <p>
@@ -381,7 +447,7 @@ function Decision({ s, act }: PortProps) {
         </button>
       </>
     )
-  else if (t) {
+  if (t) {
     const terms = (ids: number[], cash: number, pass: string | null) =>
       [
         ...ids.map((i) => board[i].name + (g.lots[i].mortgaged ? ' (mortgaged)' : '')),
@@ -390,7 +456,7 @@ function Decision({ s, act }: PortProps) {
       ]
         .filter(Boolean)
         .join(' + ')
-    body = (
+    return (
       <>
         <h3>Offer from {seats[t.from].name}</h3>
         <p>
@@ -409,56 +475,90 @@ function Decision({ s, act }: PortProps) {
         </div>
       </>
     )
-  } else if (phase === 'debt') {
+  }
+  if (phase === 'debt') {
     const debt = g.debts[0]
-    body = (
+    return (
       <>
         <h3>Raise ${debt.amount - players[you].cash}</h3>
         <p>
-          You owe ${debt.amount} · {debt.reason}. Sell buildings or mortgage deeds.
+          You owe {seats[+debt.to]?.name ?? 'the bank'} ${debt.amount} · {debt.reason}. Choose{' '}
+          <b>Raise funds</b> to sell buildings or mortgage deeds.
         </p>
       </>
     )
-  } else
-    body = (
-      <>
-        {g.doubles > 0 && <p>Doubles! Roll again.</p>}
-        <button className="btn primary go" onClick={() => act({ t: 'end' })}>
-          <Flag size={17} />
-          {g.doubles ? 'Take extra roll' : 'End turn'}
-        </button>
-      </>
-    )
+  }
   return (
     <>
-      {body}
-      {tools}
+      {g.doubles > 0 && <p>Doubles! Roll again.</p>}
+      <button className="btn primary go" onClick={() => act({ t: 'end' })}>
+        <Flag size={17} />
+        {g.doubles ? 'Take extra roll' : 'End turn'}
+      </button>
     </>
   )
 }
 
-// Holds back the next question until the dice have landed and the boat has arrived.
-function useSailing(g: Voyage) {
-  const [sailing, set] = useState(false)
-  const seen = useRef({ motion: g.motion.id, roll: g.rollId })
-  useLayoutEffect(() => {
-    const moved = seen.current.motion !== g.motion.id,
-      rolled = seen.current.roll !== g.rollId
-    seen.current = { motion: g.motion.id, roll: g.rollId }
-    if (!moved && !rolled) return
-    set(true)
-    const timer = setTimeout(() => set(false), voyageTime(rolled, moved ? g.motion.steps : 0))
+// The table as everyone has seen it: payments and questions wait for the dice and the boat.
+function useSettled(live: Voyage) {
+  const [table, set] = useState({ live, shown: live, wait: 0 })
+  if (table.live !== live) {
+    const wait = voyageTime(live, table.live)
+    set({ live, shown: wait ? table.shown : live, wait })
+  }
+  useEffect(() => {
+    if (!table.wait) return
+    const timer = setTimeout(() => set({ live, shown: live, wait: 0 }), table.wait)
     return () => clearTimeout(timer)
-  }, [g.motion.id, g.rollId])
-  return sailing
+  }, [table])
+  return table.shown
+}
+const owing = (s: PortProps['s']) =>
+  s.pub.phase === 'debt' && s.pub.debts[0].payer === s.you ? s.pub.debts[0] : undefined
+
+// Who paid whom, and for what.
+function Slip({ g, seats }: { g: Voyage; seats: PortProps['s']['seats'] }) {
+  if (!g.flow.list.length) return null
+  const party = (who: number | string) => (
+    <span className="row">
+      {typeof who === 'number' && <ShipIcon i={who} token={g.players[who].token} />}
+      {typeof who === 'number' ? seats[who].name : who === 'pot' ? 'Pot' : 'Bank'}
+    </span>
+  )
+  return (
+    <ul className="slip" key={g.flow.id}>
+      {g.flow.list.map((m, i) => (
+        <li key={i}>
+          <div className="row">
+            {party(m.from)}
+            <ArrowRight size={16} aria-label="paid" />
+            {party(m.to)}
+            <b>${m.amount}</b>
+          </div>
+          <small>{m.reason}</small>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 export function Harbor({ s, act }: PortProps) {
-  const { pub: g } = s
-  const who = s.awaiting[0]
-  const [captain, detail] = useState<number>()
+  const live = s.pub,
+    g = useSettled(live),
+    sailing = g !== live
+  const who = s.awaiting[0],
+    { you } = s
+  const [book, openBook] = useState<number>()
+  // An offer belongs to the moment it was started. It closes if the table moves on.
+  const [trading, trade] = useState<number>()
+  const mayTrade =
+    !sailing && who === you && you === g.turn && ['roll', 'buy', 'manage', 'debt'].includes(g.phase)
+  const broke = !!owing(s)
   const [site, inspect] = useState<number>()
-  const sailing = useSailing(g)
+  useEffect(() => {
+    // Once a debt is paid, step aside so the payment can be seen.
+    if (broke) return () => openBook(undefined)
+  }, [broke])
   useEffect(() => {
     // Space or Enter plays the main button when nothing else has focus.
     const key = (e: KeyboardEvent) => {
@@ -480,7 +580,7 @@ export function Harbor({ s, act }: PortProps) {
   return (
     <section className="exchange">
       <div className="chart">
-        <HarborBoard g={g} selected={site} select={inspect} />
+        <HarborBoard g={live} selected={site} select={inspect} />
         <button className="mapinfo" onClick={() => inspect(at)}>
           {s.seats[g.turn].name} is at {board[at].name} <span>View deed ›</span>
         </button>
@@ -522,26 +622,49 @@ export function Harbor({ s, act }: PortProps) {
               {s.seats[g.winPot.seat].name} won the ${g.winPot.amount} pot!
             </div>
           )}
-          {!!g.rollId && (
+          {!!live.rollId && (
             <p className="rolled">
-              Rolled {g.dice[0]} + {g.dice[1]} = <b>{g.dice[0] + g.dice[1]}</b>
+              Rolled {live.dice[0]} + {live.dice[1]} = <b>{live.dice[0] + live.dice[1]}</b>
             </p>
           )}
           {sailing ? (
             <p className="waiting">Under way…</p>
           ) : (
-            <Decision s={s} act={act} key={g.phase + '-' + who} />
+            <>
+              <Slip g={g} seats={s.seats} />
+              <Decision s={s} act={act} key={g.phase + '-' + who} />
+            </>
           )}
+        </div>
+        <div className="row tools">
+          <button
+            className={'btn' + (broke ? ' primary' : '')}
+            onClick={() => openBook(you >= 0 ? you : g.turn)}
+          >
+            <Building2 size={18} />
+            {broke ? 'Raise funds' : 'Properties'}
+          </button>
+          <button
+            className="btn"
+            disabled={!mayTrade}
+            title={mayTrade ? undefined : 'You can trade on your turn'}
+            onClick={() => trade(s.revision)}
+          >
+            <Handshake size={18} />
+            Trade
+          </button>
         </div>
         <div className="captains">
           {s.seats.map((seat, i) => {
-            const player = g.players[i]
+            const player = g.players[i],
+              gain = received(g, i),
+              loss = paid(g, i)
             return (
               <button
                 className={'captain ' + (who === i ? 'current' : '')}
                 style={{ borderLeftColor: colors[i] }}
                 key={i}
-                onClick={() => detail(i)}
+                onClick={() => openBook(i)}
               >
                 <span className="flag" style={{ backgroundColor: colors[i] }}>
                   {i + 1}
@@ -552,7 +675,19 @@ export function Harbor({ s, act }: PortProps) {
                   {s.you === i ? ' (you)' : ''}
                 </strong>
                 {!!player.jail && <LockKeyhole size={15} aria-label="In jail" />}
-                <span>{player.out ? 'Out' : '$' + player.cash}</span>
+                <span className="money">
+                  {!sailing && gain > 0 && (
+                    <b key={'+' + g.flow.id} className="gain">
+                      +${gain}
+                    </b>
+                  )}
+                  {!sailing && loss > 0 && (
+                    <b key={'-' + g.flow.id} className="loss">
+                      −${loss}
+                    </b>
+                  )}
+                  {player.out ? 'Out' : '$' + player.cash}
+                </span>
                 <span className="deeds">
                   {g.lots.map(
                     (l, j) =>
@@ -579,30 +714,11 @@ export function Harbor({ s, act }: PortProps) {
           <Deed s={s} act={act} i={site} />
         </Modal>
       )}
-      {captain !== undefined && (
-        <Modal title={s.seats[captain].name} close={() => detail(undefined)}>
-          <p>
-            Cash ${g.players[captain].cash} · worth ${worth(g.lots, g.players, captain)} ·{' '}
-            {board[g.players[captain].pos].name}
-          </p>
-          {g.players[captain].passes.map((k) => (
-            <p key={k}>{deck(k)} release pass</p>
-          ))}
-          <h3>Deeds</h3>
-          {g.lots.every((l) => l.owner !== captain) && <p>None yet.</p>}
-          {g.lots.map(
-            (l, i) =>
-              l.owner === captain && (
-                <p key={i} className="row spread">
-                  <span className="row">
-                    <i className="swatch" style={{ background: board[i].color }} />
-                    {board[i].name}
-                  </span>
-                  <span>{l.mortgaged ? 'Mortgaged' : '$' + due(g, i) + ' rent'}</span>
-                </p>
-              )
-          )}
-        </Modal>
+      {book !== undefined && (
+        <Properties s={s} act={act} seat={book} close={() => openBook(undefined)} />
+      )}
+      {mayTrade && trading === s.revision && (
+        <TradeForm s={s} act={act} close={() => trade(undefined)} />
       )}
     </section>
   )

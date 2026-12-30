@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { Minus, Plus, Square, Box } from 'lucide-react'
-import { board, colors } from '../server/board.js'
+import { board, colors, ANCHORAGE } from '../server/board.js'
 import { createStage, clear, paint, mesh, box, canvasTexture, still, type Stage } from './stage'
 import type { Voyage } from './types'
 
@@ -11,6 +11,8 @@ const SIDE = 12.2,
   CORNER = 1.6,
   PX = 2048 / SIDE
 const BAND = 0.36
+// The town in the middle of the board stands for the bank.
+const TOWN = [2.6, 0.5, -0.3] as const
 
 // Where space i sits. `inner` points from the board's edge to its middle.
 function cell(i: number) {
@@ -382,16 +384,59 @@ function scenery() {
   return group
 }
 
-// How long the dice and boat take, so the panel can wait before asking the next question.
-export const voyageTime = (rolled: boolean, steps: number) =>
-  still() ? 0 : (rolled ? 700 : 0) + (steps ? Math.abs(steps) * 120 : 350)
+// Money on its way between captains, the bank or the pot.
+function coin() {
+  const gold = paint('#ffc928', 0.35)
+  gold.emissive.set('#7a5200')
+  const disc = mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.07, 24), gold)
+  disc.visible = false
+  return disc
+}
+function tag(text: string, color: string) {
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: canvasTexture(320, 128, (c) => {
+        c.font = '800 76px DM, sans-serif'
+        c.textAlign = 'center'
+        const width = Math.min(300, c.measureText(text).width + 56)
+        c.fillStyle = color
+        c.strokeStyle = 'white'
+        c.lineWidth = 8
+        c.beginPath()
+        c.roundRect(160 - width / 2, 12, width, 104, 52)
+        c.fill()
+        c.stroke()
+        c.fillStyle = 'white'
+        c.fillText(text, 160, 91, 260)
+      }),
+      depthTest: false,
+      opacity: 0
+    })
+  )
+  sprite.scale.set(1.75, 0.7, 1)
+  sprite.renderOrder = 1
+  return sprite
+}
+// What one captain received and paid in the latest move.
+const sum = (list: Voyage['flow']['list']) => list.reduce((n, m) => n + m.amount, 0)
+export const received = (g: Voyage, who: number) => sum(g.flow.list.filter((m) => m.to === who))
+export const paid = (g: Voyage, who: number) => sum(g.flow.list.filter((m) => m.from === who))
+
+// How long the dice and boat take, so payments and the next question can wait for them.
+export function voyageTime(now: Voyage, before: Voyage) {
+  if (still()) return 0
+  const sailed = now.motion.id !== before.motion.id
+  return (
+    (now.rollId !== before.rollId ? 700 : 0) + (sailed ? Math.abs(now.motion.steps) * 120 || 350 : 0)
+  )
+}
 
 type Scene = {
   stage: Stage
   dynamic: THREE.Group
   dice: THREE.Mesh[]
   boats: THREE.Group[]
-  seen?: { motion: number; roll: number }
+  seen?: Voyage
 }
 export function HarborBoard({
   g,
@@ -498,15 +543,16 @@ export function HarborBoard({
     if (!g.players[g.turn].out) frame(g.players[g.turn].pos, '#ffb423', 0.03)
     if (selected !== undefined) frame(selected, '#ffffff', 0.06)
 
-    const moved = seen && seen.motion !== g.motion.id,
-      rolled = seen && seen.roll !== g.rollId
+    const moved = seen && seen.motion.id !== g.motion.id,
+      rolled = seen && seen.rollId !== g.rollId
+    const rests: THREE.Vector3[] = []
     g.players.forEach((p, seat) => {
       boats[seat] ??= boat(colors[seat], p.token, seat + 1)
       const ship = boats[seat]
       stage.scene.add(ship)
       ship.visible = !p.out
       const fleet = g.players.flatMap((q, j) => (!q.out && q.pos === p.pos ? [j] : []))
-      const rest = berth(p.pos, Math.max(0, fleet.indexOf(seat)), fleet.length)
+      const rest = (rests[seat] = berth(p.pos, Math.max(0, fleet.indexOf(seat)), fleet.length))
       if (!moved || g.motion.seat !== seat) return void ship.position.copy(rest)
       const { start, steps } = g.motion,
         hops = Math.abs(steps) || 1
@@ -536,7 +582,53 @@ export function HarborBoard({
         d.position.y = 0.43 + Math.sin(Math.PI * t) * 1.5
       })
     })
-    view.seen = { motion: g.motion.id, roll: g.rollId }
+    if (seen && seen.flow.id !== g.flow.id) {
+      const wait = voyageTime(g, seen),
+        pot = cell(ANCHORAGE)
+      const spot = (who: number | string) =>
+        typeof who === 'number'
+          ? rests[who]
+          : who === 'pot'
+            ? new THREE.Vector3(pot.x, 0, pot.z)
+            : new THREE.Vector3(...TOWN)
+      for (const { from, to } of g.flow.list)
+        for (let k = 0; k < 5; k++) {
+          const disc = coin()
+          dynamic.add(disc)
+          stage.tween(
+            700,
+            (t) => {
+              disc.visible = t > 0 && t < 1
+              disc.position.lerpVectors(spot(from), spot(to), t)
+              disc.position.y += 0.35 + Math.sin(Math.PI * t) * 1.7
+              disc.rotation.set(t * 6, 0, 0.5)
+            },
+            wait + k * 90
+          )
+        }
+      g.players.forEach((_, seat) => {
+        const gain = received(g, seat),
+          loss = paid(g, seat)
+        const tags = [gain && tag('+$' + gain, '#1c7a4c'), loss && tag('−$' + loss, '#b3322a')]
+        tags
+          .filter((x) => typeof x === 'object')
+          .forEach((label, k) => {
+            // Stacked on screen, so two amounts stay readable from any angle.
+            label.center.set(0.5, 0.5 - k * 1.05)
+            dynamic.add(label)
+            stage.tween(
+              1900,
+              (t) => {
+                label.position.copy(rests[seat])
+                label.position.y = 1.35 + t * 0.35
+                label.material.opacity = Math.min(1, t * 8, (1 - t) * 4)
+              },
+              wait
+            )
+          })
+      })
+    }
+    view.seen = g
     stage.draw()
   }, [g, selected])
 
