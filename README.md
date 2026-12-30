@@ -73,7 +73,7 @@ The app has no accounts. Until you turn on **Let phones join**, it accepts conne
 
 The host saves each move into its application data folder under `saves`. Use **Save & exit** to return to the library. **Resume** restores the match, including the current phase. Rejoin guest seats in their original order or assign offline seats to CPUs or shared controls. Starting a new game of the same type replaces its single previous save. Finished games offer a rematch.
 
-Reloading a guest tab will normally reconnect its seat. If a guest closes a window during play, the host can choose a replacement. If the desktop app closes, reopen it and resume, then invite guests using the new address.
+Reloading a guest tab will normally reconnect its seat. If a guest closes a window during play, the host can choose a replacement. If the desktop app closes, reopen it and resume, then ask guests to join again.
 
 ## Development
 

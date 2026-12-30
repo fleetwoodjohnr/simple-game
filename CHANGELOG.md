@@ -1,3 +1,8 @@
+# Simple Games 0.5.1
+
+- Chess lesson progress, the mute setting and the 2D or 3D board choice are now kept when you close the desktop app. Earlier versions started fresh each time.
+- Lessons finished in an earlier version are not carried over. Saved games are unaffected.
+
 # Simple Games 0.5.0
 
 Phones can join the table.

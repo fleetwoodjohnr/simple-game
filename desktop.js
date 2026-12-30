@@ -16,7 +16,10 @@ else {
   app
     .whenReady()
     .then(async () => {
-      server = await serve(path.join(app.getPath('userData'), 'saves'))
+      const saves = path.join(app.getPath('userData'), 'saves')
+      // Browser storage (sound, board and lesson progress) belongs to the address, so keep
+      // the port the same. If something else has it, still open, with settings starting fresh.
+      server = await serve(saves, 17647).catch(() => serve(saves))
       session.defaultSession.setPermissionRequestHandler((_wc, permission, reply) =>
         reply(permission === 'clipboard-sanitized-write')
       )

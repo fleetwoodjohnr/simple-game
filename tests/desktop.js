@@ -26,6 +26,7 @@ try {
   assert.equal(await toggle.isChecked(), true)
   if (process.env.GAMES_EXECUTABLE) await toggle.uncheck()
   await button('Close dialog').click()
+  await button('Mute sound').click()
   await button('Play Hearts').click()
   assert.match(page.url(), /^http:\/\/127\.0\.0\.1:\d+\/$/)
   await button('Start game').click()
@@ -38,6 +39,13 @@ try {
   app = await launch()
   const next = await app.firstWindow()
   next.setDefaultTimeout(7000)
+  // Sound, board and lesson progress live in browser storage, which is lost if the address changes.
+  await next.getByText('Choose a game').waitFor()
+  assert.equal(
+    await button('Enable sound', next).count(),
+    1,
+    'Settings were lost on restart. Close any other copy of Simple Games and try again.'
+  )
   if (process.env.GAMES_EXECUTABLE) {
     await button('Updates', next).click()
     assert.equal(await next.getByRole('checkbox', { name: 'Automatic updates' }).isChecked(), false)
@@ -47,7 +55,7 @@ try {
   await button('Resume game', next).click()
   await next.locator('.hand button').first().waitFor()
   assert.deepEqual(await readHand(next), savedHand)
-  console.log('Desktop launch, shutdown and matching restored hand passed')
+  console.log('Desktop launch, shutdown and matching restored hand and settings passed')
 } finally {
   await app?.close()
   rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
