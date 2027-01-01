@@ -1,4 +1,4 @@
-export type Id = 'hearts' | 'spite' | 'harbor' | 'chess'
+export type Id = 'hearts' | 'spite' | 'harbor' | 'chess' | 'seabattle'
 export type Meta = {
   id: Id
   name: string
@@ -133,7 +133,23 @@ export type Match = {
   ending: { winner: number | null; reason: string } | null
 }
 export type ChessProps = { s: Session & { id: 'chess'; pub: Match; priv?: object }; act: Send }
-export type State = Session & (Hearts | Spite | PortProps['s'] | ChessProps['s'])
+// `k` is the ship's place in the list in server/seabattle.js.
+export type Ship = { at: number; down: boolean }
+export type Afloat = Ship & { k: number; sunk: boolean }
+export type Waters = {
+  placed: boolean[]
+  turn: number
+  left: number
+  pause: boolean
+  over: boolean
+  seas: { shots: { at: number; hit: boolean }[]; ships: Afloat[] }[]
+  last: { from: number; at: number; hit: boolean; sunk: number | null } | null
+}
+export type SeaProps = {
+  s: Session & { id: 'seabattle'; pub: Waters; priv?: { fleet: Ship[] | null } }
+  act: Send
+}
+export type State = Session & (Hearts | Spite | PortProps['s'] | ChessProps['s'] | SeaProps['s'])
 export type GameProps<I extends Id> = {
   s: Extract<Session & (Hearts | Spite), { id: I }>
   act: Send

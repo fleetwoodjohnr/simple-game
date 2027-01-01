@@ -6,8 +6,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 export const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export type Stage = ReturnType<typeof stageOn>
-// `tilt` is the camera's [height, distance] per unit of board half-width, `aim` where it looks.
-export type View = { tilt: [number, number]; aim: number }
+// `tilt` is the camera's [height, distance] per unit of board half-width, `aim` where it looks,
+// and `fit` the window shape, width over height, below which the whole board no longer fits.
+export type View = { tilt: [number, number]; aim: number; fit?: number }
 export function createStage(host: HTMLElement, size: number, look: View) {
   try {
     return stageOn(host, size, look, new THREE.WebGLRenderer({ antialias: true, alpha: true }))
@@ -71,7 +72,7 @@ function stageOn(host: HTMLElement, size: number, look: View, renderer: THREE.We
     renderer.setSize(w, h)
     camera.aspect = w / h
     // Narrow windows zoom out so the whole board stays in frame.
-    camera.zoom = Math.min(1, camera.aspect / 1.15)
+    camera.zoom = Math.min(1, camera.aspect / (look.fit ?? 1.15))
     camera.updateProjectionMatrix()
     draw()
   })

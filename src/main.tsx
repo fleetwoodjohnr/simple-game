@@ -25,13 +25,20 @@ import { Lobby } from './Lobby'
 import { Hearts, Spite } from './Cards'
 import { Harbor } from './Harbor'
 import { ChessGame } from './Chess'
+import { SeaBattle } from './SeaBattle'
 import { Learn } from './Learn'
-import type { PortProps, ChessProps } from './types'
+import type { PortProps, ChessProps, SeaProps } from './types'
 import type { Send, State, Meta } from './types'
 import './style.css'
 import './games.css'
 
-const duration = { hearts: '20–40 min', spite: '15–30 min', harbor: '30–90 min', chess: '10–40 min' }
+const duration = {
+  hearts: '20–40 min',
+  spite: '15–30 min',
+  harbor: '30–90 min',
+  chess: '10–40 min',
+  seabattle: '5–15 min'
+}
 type Popup = { kind: 'player' | 'invite' | 'exit' } | { kind: 'rules' | 'replace'; meta: Meta }
 function App() {
   const { state: s, send, error } = useTable()
@@ -60,7 +67,7 @@ function App() {
   const home = s?.phase === 'home'
   const playing = s?.phase === 'game'
   // Board games stay on screen when they finish, so everyone can see how it ended.
-  const boardGame = s?.id === 'harbor' || s?.id === 'chess'
+  const boardGame = s?.id === 'harbor' || s?.id === 'chess' || s?.id === 'seabattle'
   const finished = s?.phase === 'over' && s.result
   return (
     <div
@@ -266,7 +273,7 @@ function App() {
               <h1>Pass to {s.seats[s.you].name}</h1>
               <p>Only the next player should look at the screen.</p>
               <button className="btn primary" onClick={() => send({ t: 'reveal', seat: s.you })}>
-                Reveal hand
+                {s.id === 'seabattle' ? 'Show my fleet' : 'Reveal hand'}
               </button>
             </section>
           ) : s.id === 'hearts' ? (
@@ -275,6 +282,8 @@ function App() {
             <Spite s={s} act={turn} />
           ) : s.id === 'chess' ? (
             <ChessGame s={s as ChessProps['s']} act={turn} />
+          ) : s.id === 'seabattle' ? (
+            <SeaBattle s={s as SeaProps['s']} act={turn} />
           ) : (
             <Harbor s={s as PortProps['s']} act={turn} />
           )}

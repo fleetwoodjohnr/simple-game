@@ -368,6 +368,77 @@ function ChessArt() {
     </>
   )
 }
+function SeaBattleArt() {
+  return (
+    <>
+      <rect width="600" height="390" fill="#e0763f" />
+      <Rays x={196} y={196} />
+      <circle cx="196" cy="186" r="98" fill="#ffd58a" />
+      <path
+        d="M0 92H150L118 82Q104 56 76 68Q44 30 8 70H0M600 66H452L488 58Q506 30 536 42Q566 14 600 30M330 128H540L492 116H400Z"
+        fill="#ffe3b4"
+        opacity=".75"
+      />
+      <path d="M0 222L90 204 170 214 300 200 420 216 520 198 600 210V390H0Z" fill="#245a78" />
+      {/* far ship, burning */}
+      <g transform="translate(92 214)">
+        <path d="M-62 -14H58L44 8H-50Z" fill="#1d3a50" />
+        <path d="M-24 -14V-32H-4V-44H12V-32H26V-14ZM2 -44V-66H6V-44Z" fill="#1d3a50" />
+        <path d="M18 -18Q2 -46 20 -74Q24 -54 38 -60Q50 -36 34 -16Z" fill="#e2431e" />
+        <path d="M24 -18Q16 -36 26 -50Q38 -34 32 -18Z" fill="#ffc451" />
+        <path
+          d="M26 -74Q4 -98 26 -118Q16 -140 44 -148Q66 -140 56 -120Q66 -96 42 -84Z"
+          fill="#3a3540"
+          opacity=".7"
+        />
+      </g>
+      <path d="M0 236L120 228 260 240 400 226 600 240V390H0Z" fill="#1b4b69" />
+      {/* near ship, firing */}
+      <g strokeLinejoin="round">
+        <path d="M168 262H574L590 244H600V330H206Z" fill="#14283a" />
+        <path d="M150 256H600V268H174Z" fill="#f3dcae" />
+        <path d="M196 300H600V312H202Z" fill="#b8402c" />
+        <path d="M376 256V204H402V168H452V204H492V256Z" fill="#8fa3a8" />
+        <path d="M402 168H452V180H402ZM376 204H492V214H376Z" fill="#f3dcae" />
+        <path
+          d="M410 186H420V196H410ZM428 186H438V196H428ZM388 224H400V238H388ZM412 224H424V238H412ZM436 224H448V238H436Z"
+          fill="#14283a"
+        />
+        <path d="M424 168V96H430V168ZM404 116H450V122H404ZM412 136H442V141H412Z" fill="#14283a" />
+        <path d="M430 98L470 106 430 116Z" fill="#d6412c" />
+        <path d="M500 256V190H534V256Z" fill="#5f7680" />
+        <path d="M498 190H536V204H498Z" fill="#b8402c" />
+        <path d="M284 256V230Q286 216 304 214H342Q356 218 358 232V256Z" fill="#8fa3a8" />
+        <path d="M290 222L198 186 202 176 300 208ZM288 240L190 212 193 202 296 228Z" fill="#14283a" />
+        <path d="M284 244H358V256H284Z" fill="#5f7680" />
+      </g>
+      <path
+        d="M196 180L172 190 176 172 148 178 162 162 140 148 166 148 162 128 180 144 192 126 194 148 214 148 200 164Z"
+        fill="#ffe9a6"
+      />
+      <path d="M188 168L172 172 174 160 162 156 176 152 182 142 188 156Z" fill="#f08a2c" />
+      {/* shell splashes */}
+      {[
+        [66, 318, 1],
+        [136, 352, 0.7]
+      ].map(([x, y, z]) => (
+        <g key={x} transform={'translate(' + x + ' ' + y + ') scale(' + z + ')'} fill="#e6f7f3">
+          <path d="M-22 0Q-20 -50 -34 -74Q-12 -54 -8 -28Q-8 -80 2 -106Q12 -76 10 -28Q16 -52 36 -66Q22 -40 24 0Z" />
+          <ellipse cx="0" cy="2" rx="46" ry="9" fill="#8fd0d2" />
+        </g>
+      ))}
+      <path d="M0 330L110 322 230 334 380 318 600 334V390H0Z" fill="#123a56" opacity=".86" />
+      <path
+        d="M30 348H110L96 353H44ZM240 342H372L350 348H262ZM430 362H560L540 368H452Z"
+        fill="#79bfbd"
+      />
+      <g transform="translate(92 206)" fill="none" stroke="#fff0c4" strokeWidth="4">
+        <circle r="62" />
+        <path d="M0 -78V-44M0 78V44M-78 0H-44M78 0H44" />
+      </g>
+    </>
+  )
+}
 export function Art({ id }: { id: string }) {
   return (
     <div className="art" aria-hidden="true">
@@ -378,6 +449,8 @@ export function Art({ id }: { id: string }) {
           <SpiteArt />
         ) : id === 'chess' ? (
           <ChessArt />
+        ) : id === 'seabattle' ? (
+          <SeaBattleArt />
         ) : (
           <Port />
         )}

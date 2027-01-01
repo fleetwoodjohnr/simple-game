@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { WebSocket } from 'ws'
 import { serve } from '../server/index.js'
+import { scatter } from '../server/seabattle.js'
 import { once } from 'node:events'
 
 async function setup(t) {
@@ -164,4 +165,53 @@ test('Public games on a shared screen never ask players to hide the board', asyn
   const done = await host.wait((s) => s.phase === 'over')
   assert.equal(done.result.title, 'Player 1 wins!')
   assert.equal(done.pub.history.length, 1)
+})
+test('Two windows can send their fleets at the same moment', async (t) => {
+  const { session, host } = await setup(t)
+  host.send({ t: 'open', id: 'seabattle' })
+  await host.wait((s) => s.phase === 'lobby')
+  const guest = await session()
+  guest.send({ t: 'join', name: 'Guest' })
+  await host.wait((s) => s.seats[1].kind === 'guest')
+  host.send({ t: 'start' })
+  const { revision } = await guest.wait((s) => s.phase === 'game')
+  await host.wait((s) => s.phase === 'game')
+  // The second to arrive carries an old revision.
+  host.send({ t: 'act', seat: 0, revision, a: { t: 'place', ships: scatter() } })
+  guest.send({ t: 'act', seat: 1, revision, a: { t: 'place', ships: scatter() } })
+  const game = await host.wait((s) => s.pub.placed.every(Boolean))
+  assert.equal(host.error ?? guest.error, undefined)
+  // Firing still needs the current revision.
+  const shooter = game.awaiting[0] ? guest : host
+  shooter.send({ t: 'act', seat: game.awaiting[0], revision, a: { t: 'fire', at: 5 } })
+  await shooter.wait(() => shooter.error)
+  assert.deepEqual(
+    host.view.pub.seas.map((sea) => sea.shots.length),
+    [0, 0]
+  )
+})
+test('Fleets stay hidden between turns on a shared screen', async (t) => {
+  const { host } = await setup(t)
+  host.send({ t: 'open', id: 'seabattle' })
+  host.send({ t: 'toggle', i: 1 })
+  host.send({ t: 'start' })
+  for (const seat of [0, 1]) {
+    const pass = await host.wait((s) => s.phase === 'game' && s.you === seat)
+    assert.ok(pass.handoff && !pass.priv)
+    host.send({ t: 'reveal', seat })
+    const { revision } = await host.wait((s) => s.priv)
+    host.send({ t: 'act', seat, revision, a: { t: 'place', ships: scatter() } })
+  }
+  const first = (await host.wait((s) => s.pub.placed.every(Boolean))).you
+  // Player 2 placed last, so is already at the screen if they also fire first.
+  assert.equal(host.view.handoff, first === 0)
+  assert.equal(!host.view.priv, first === 0)
+  if (first === 0) host.send({ t: 'reveal', seat: first })
+  const { revision } = await host.wait((s) => s.priv)
+  host.send({ t: 'act', seat: first, revision, a: { t: 'fire', at: 5 } })
+  // The result shows first, without either fleet, and then the other player is asked for.
+  const result = await host.wait((s) => s.pub.pause)
+  assert.ok(!result.handoff && !result.priv && result.pub.last.at === 5)
+  const next = await host.wait((s) => s.you === 1 - first)
+  assert.ok(next.handoff && !next.priv)
 })

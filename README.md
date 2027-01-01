@@ -4,7 +4,7 @@ An offline desktop collection for Linux, Windows and macOS. Play against CPUs, s
 
 [Download Simple Games](https://github.com/fleetwoodjohnr/simple-game/releases/latest)
 
-![Simple Games library with three illustrated games](docs/library.png)
+![Simple Games library with five illustrated games](docs/library.png)
 
 | Game | Seats | Goal |
 |---|---|---|
@@ -12,6 +12,7 @@ An offline desktop collection for Linux, Windows and macOS. Play against CPUs, s
 | Spite & Malice | 2–6 | Clear a payoff pile of 10, 15 or 20 cards. Kings and jokers are wild. |
 | Harbor Exchange | 2–6 | Buy, auction, trade and build on a waterfront property board. Be the last solvent captain. |
 | Chess | 2 | Checkmate the other king. Play a person or the CPU, or take the lessons. |
+| Sea Battle | 2 | Hide your fleet, then find and sink the other one first. |
 
 Select the book next to a game for its rules. The times on the library tiles are estimates.
 
@@ -43,6 +44,18 @@ Set **Assist mode** to **Moves and strategy** when you set up the table to play 
 
 Choose **Learn chess** on the library tile. Lessons cover the board, each piece, special rules, strategy, six openings, tactics puzzles and basic endgames. Your progress is kept on this computer.
 
+## Sea Battle
+
+![Sea Battle on its 3D board with hits, misses and two sunk ships](docs/seabattle.png)
+
+Each player hides five ships on a ten-by-ten sea: a Carrier (5 squares), Battleship (4), Cruiser (3), Submarine (3) and Destroyer (2). You start with a random layout. Select a ship, then a square to move it there, select it again to turn it, or choose **Shuffle**. Choose **Ready** when it suits you.
+
+Then take turns firing. The large board shows the waters under fire and the small map shows the other side. A flame marks a hit, a white ring marks a miss, and you are told when a ship goes down. With a mouse, select a square to fire. On a touchscreen the first tap aims, and a second tap or the **Fire** button fires.
+
+Under **Firing**, the host can choose one shot each, another shot after every hit, or a salvo with one shot for each of your ships still afloat. Computers start with the 3D board and phones with the flat one. Switch at any time; each device remembers its own choice. Use the 2D board to play from the keyboard.
+
+A phone that joins at **http://simple-games.local** is sent only its own fleet. On a shared screen, pass the computer when asked.
+
 ## Desktop updates
 
 **Install manually if you have 0.1.0.** Harbor Exchange matches saved by 0.1.0 or 0.2.0 cannot be resumed in 0.3.0, because the board and rules changed. Start a new match. Hearts and Spite & Malice saves carry over.
@@ -54,9 +67,9 @@ Playing works offline. Update checks need internet access. Browser guests have n
 ## Playing together
 
 1. Choose **Play**. The lobby fills the minimum seats with Standard CPUs. Pick Easy, Standard or Hard separately for each opponent. Chess adds Very easy.
-2. For one screen, change a CPU to **Local** or choose **Add player**. Name the players. In the card games each person reveals their hand after a handoff.
+2. For one screen, change a CPU to **Local** or choose **Add player**. Name the players. In the card games and Sea Battle, each person reveals their hand or fleet after a handoff.
 3. For phones, expand **Invite players** and turn on **Let phones join**. On a phone using the same Wi-Fi, open **http://simple-games.local**. For another window on this computer, choose **Open player window**. Set the guest name in the upper right and choose **Join table**. Guests replace a CPU first. Add more CPUs if desired.
-4. Choose **Start game**. Everyone can see the table. Only the controlling window receives a private hand. Keep other windows out of sight on a shared display.
+4. Choose **Start game**. Everyone can see the table. Only the controlling window receives a private hand or fleet. Keep other windows out of sight on a shared display.
 
 The app has no accounts. Until you turn on **Let phones join**, it accepts connections only from this computer. While it is on, anyone on your network can open the address and take a seat, so use it on networks you trust. Other devices can only join: starting, resuming and replacing saved games stays on the host computer. The switch is remembered until you turn it off.
 

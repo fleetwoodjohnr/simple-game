@@ -113,6 +113,25 @@ const rules = {
       'Draws',
       'Stalemate, too little material, threefold repetition and fifty moves without a capture or pawn move are draws. On your turn you may also offer a draw or resign.'
     ]
+  ],
+  seabattle: [
+    [
+      'Hide your fleet',
+      'You have a Carrier (5 squares), Battleship (4), Cruiser (3), Submarine (3) and Destroyer (2). Select a ship, then a square to move it there. Select it again to turn it. Ships may touch but not overlap. Choose Ready when you are happy with the layout.'
+    ],
+    [
+      'Take turns firing',
+      'Select a square in the enemy waters. On a touchscreen, tap once to aim and again to fire. A flame marks a hit and a white ring marks a miss. The small map shows the other side of the battle.'
+    ],
+    ['Sink them all', 'You are told when a ship goes down. The first to sink all five ships wins.'],
+    [
+      'Firing',
+      'The host picks one shot each, another shot after every hit, or a salvo with one shot for each of your ships still afloat.'
+    ],
+    [
+      'Sharing a screen',
+      'Each player sees only their own ships. Pass the screen when asked, or let the other player join from a phone.'
+    ]
   ]
 }
 export function Rules({ id }: { id: Id }) {

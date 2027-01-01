@@ -9,6 +9,7 @@ import { WebSocket } from 'ws'
 import packet from 'dns-packet'
 import { serve } from '../server/index.js'
 import { reply, HOST } from '../server/lan.js'
+import { scatter } from '../server/seabattle.js'
 
 // Stands in for the firewall and mDNS so tests never prompt or touch the network.
 function fake() {
@@ -131,6 +132,49 @@ test('A phone joins and plays but cannot open, resume, recover or flip the switc
   phone.send({ t: 'recover' })
   await phone.wait(() => phone.error)
   assert.equal(phone.view.phase, 'game')
+})
+test('A phone plays Sea Battle and is never sent the other fleet', async (t) => {
+  const { host, on } = await setup(t, unprotected())
+  const phone = await connect(t, await on(), HOST)
+  const received = []
+  phone.ws.on('message', (raw) => received.push(JSON.parse(raw)))
+  const play = (c, a) => c.send({ t: 'act', a, seat: c.view.you, revision: c.view.revision })
+  host.send({ t: 'open', id: 'seabattle' })
+  await phone.wait((s) => s.phase === 'lobby')
+  phone.send({ t: 'join', name: 'Phone' })
+  await phone.wait((s) => s.seats.some((p) => p.mine))
+  host.send({ t: 'start' })
+  await phone.wait((s) => s.phase === 'game')
+  await host.wait((s) => s.phase === 'game')
+  const fleet = scatter()
+  // Nonsense from the network is refused and the game carries on.
+  for (const a of [
+    { t: 'fire', at: 1 },
+    { t: 'place' },
+    { t: 'place', ships: 'all' },
+    { t: 'place', ships: [null, {}, 1, 'x', []] },
+    { t: 'place', ships: fleet.map((s) => ({ ...s, at: 99 })) }
+  ]) {
+    phone.error = ''
+    play(phone, a)
+    await phone.wait(() => phone.error)
+  }
+  play(host, { t: 'place', ships: fleet })
+  await phone.wait((s) => s.pub.placed[0])
+  play(phone, { t: 'place', ships: scatter() })
+  await phone.wait((s) => s.pub.placed[1])
+  await host.wait((s) => s.pub.placed[1])
+  assert.deepEqual(host.view.priv.fleet, fleet)
+  if (phone.view.pub.turn === 0) play(host, { t: 'fire', at: 0 })
+  await phone.wait((s) => s.awaiting[0] === 1)
+  play(phone, { t: 'fire', at: fleet[0].at })
+  const { pub } = await phone.wait((s) => s.pub.last?.from === 1)
+  assert.deepEqual(pub.last, { from: 1, at: fleet[0].at, hit: true, sunk: null })
+  for (const view of received.filter((m) => m.pub)) {
+    assert.ok(view.you === 1 && !view.pub.seas.some((sea) => sea.ships.length))
+    assert.notDeepEqual(view.priv.fleet, fleet)
+    assert.deepEqual(Object.keys(view.priv), ['fleet'])
+  }
 })
 test('The firewall is asked once, hides the port, and the choice survives a restart', async (t) => {
   const network = fake()

@@ -339,10 +339,11 @@ export function createLobby(dir, { pace = 700, lan, share } = {}) {
       return
     }
     if (m.t !== 'act' || p !== m.seat || !validAction(id, m.a)) return invalid()
-    // Hearts passes arrive independently while other seats are still choosing.
+    // Hearts passes and fleets arrive independently while other seats are still choosing.
     if (
       m.revision !== revision &&
-      !(id === 'hearts' && m.a.t === 'pass' && m.round === game.pub().round)
+      !(id === 'hearts' && m.a.t === 'pass' && m.round === game.pub().round) &&
+      !(id === 'seabattle' && m.a.t === 'place')
     )
       return invalid()
     const result = game.act(p, m.a)

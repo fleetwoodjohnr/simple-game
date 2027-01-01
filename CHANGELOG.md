@@ -1,3 +1,12 @@
+# Simple Games 0.7.0
+
+Sea Battle joins the collection.
+
+- Sea Battle: hide five ships, then take turns to find and sink the other fleet. Play the CPU on Easy, Standard or Hard, share the screen, or play someone on a phone at http://simple-games.local. Each device receives only its own fleet.
+- Choose the firing rule when you set up the table: one shot each, fire again after a hit, or a salvo with one shot for each ship still afloat.
+- Play on a 3D sea or a flat 2D board. Phones start in 2D and aim with one tap before firing with the next.
+- The library fits five games. Saved games from 0.3.0 or later can be resumed.
+
 # Simple Games 0.6.0
 
 Harbor Exchange gives you more choice, and shows where the money goes.

@@ -385,13 +385,13 @@ function Solid(props: BoardProps & { fail: () => void }) {
   )
 }
 
-export function useFlat() {
-  const [flat, set] = useState(() => localStorage.getItem('flatchess') === 'yes')
+export function useFlat(key = 'flatchess', start = false) {
+  const [flat, set] = useState(() => (localStorage.getItem(key) ?? (start ? 'yes' : 'no')) === 'yes')
   return [
     flat,
     (value: boolean) => {
       set(value)
-      localStorage.setItem('flatchess', value ? 'yes' : 'no')
+      localStorage.setItem(key, value ? 'yes' : 'no')
     }
   ] as const
 }
