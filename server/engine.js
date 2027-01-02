@@ -290,7 +290,8 @@ const result = (m) => ({
   to: name(m.to),
   ...(m.promotion && { promotion: 'pnbrqk'[m.promotion - 1] })
 })
-// The best `n` moves with their scores, highest first, looking deeper until time runs out.
+// The best `n` moves with their scores and the depth reached, highest first, looking deeper until
+// time runs out.
 // `rate(move, depth, floor, clock)` scores a move, or returns floor or less if it cannot beat it.
 export function deepen(moves, { depth, budget }, n, rate) {
   const clock = { n: 0, end: Infinity },
@@ -303,7 +304,7 @@ export function deepen(moves, { depth, budget }, n, rate) {
         const floor = top[n - 1]?.score ?? -Infinity
         const score = rate(m, d - 1, floor, clock)
         if (score <= floor) continue
-        top.push({ m, score })
+        top.push({ m, score, depth: d })
         top.sort((a, b) => b.score - a.score)
         top.length = Math.min(top.length, n)
       }
@@ -351,14 +352,31 @@ export function bestMove(fen, level = 'standard', random = Math.random, avoid = 
   const limits = levels[level]
   return result(choose(moves, limits.slip, random, (list) => rank(p, list, limits, 1, avoid)))
 }
-// Up to three good moves for the coach. `mate` counts the moves to a forced checkmate.
+// `mate` counts the moves to a forced checkmate.
+const rated = ({ m, score, depth }) => ({
+  ...result(m),
+  score,
+  depth,
+  ...(score > MATE - 100 && { mate: (MATE - score + 1) / 2 })
+})
+// Up to three good moves for the coach.
 export function suggest(fen, avoid = [], limits = levels.hard) {
   const p = position(fen)
-  return rank(p, legalMoves(p), limits, 3, avoid).map(({ m, score }) => ({
-    ...result(m),
-    score,
-    ...(score > MATE - 100 && { mate: (MATE - score + 1) / 2 })
-  }))
+  return rank(p, legalMoves(p), limits, 3, avoid).map(rated)
+}
+// How the best move compares with the one played, `at` being where that one goes. Both are scored
+// to the same depth, as a deeper look at only one of them would skew the difference.
+export function weigh(fen, at, limits = levels.hard) {
+  const p = position(fen),
+    moves = legalMoves(p),
+    [best] = rank(p, moves, limits, 1, [])
+  const mine = moves.filter((m) => {
+    const { from, to, promotion } = result(m)
+    return from === at.from && to === at.to && promotion === at.promotion
+  })
+  const [played] =
+    best.m === mine[0] ? [best] : rank(p, mine, { depth: best.depth, budget: Infinity }, 1, [])
+  return { best: rated(best), played: rated(played) }
 }
 // Positive when the side to move is better, in hundredths of a pawn.
 export const advantage = (fen) => evaluate(position(fen))

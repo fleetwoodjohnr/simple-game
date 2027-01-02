@@ -176,6 +176,192 @@
 .coach li + li {
   margin-top: 4px;
 }
+.grading {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+/* Room for the longest notes, so the buttons below do not jump about. */
+.verdict {
+  min-height: 118px;
+}
+.manifest .verdict p {
+  margin: 0 0 6px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.manifest .verdict .grade {
+  font-size: 17px;
+  font-weight: 750;
+}
+.mark {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  padding: 0 3px;
+  border-radius: 11px;
+  background: #1d7a4b;
+  color: white;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+}
+.mark.book {
+  background: #7d5f38;
+}
+.mark.good {
+  background: #55752f;
+}
+.mark.inaccuracy {
+  background: #fbb315;
+  color: #0b0b0b;
+}
+.mark.mistake {
+  background: #f18a59;
+  color: #0b0b0b;
+}
+.mark.blunder {
+  background: #c22f30;
+}
+.recap h3 {
+  margin: 14px 0 6px;
+}
+.accuracy {
+  margin: 10px 0;
+}
+.accuracy div {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.accuracy small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.accuracy strong {
+  font-size: 26px;
+  line-height: 1.2;
+}
+.analysing {
+  display: block;
+  margin: 10px 0;
+  font-weight: 650;
+}
+.analysing progress {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  accent-color: #175744;
+}
+.chances {
+  margin: 0 0 10px;
+}
+.chances figcaption {
+  display: flex;
+  justify-content: space-between;
+}
+.chances svg {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.chances polygon {
+  fill: #175744;
+  opacity: 0.12;
+}
+.chances polyline {
+  fill: none;
+  stroke: #175744;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.chances .even {
+  stroke: #b9ad92;
+}
+.chances .now {
+  stroke: #1f6fe0;
+  stroke-width: 1.5;
+}
+.chances circle {
+  fill: #f18a59;
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+.chances circle.blunder {
+  fill: #c22f30;
+}
+.chances rect {
+  fill: transparent;
+  cursor: pointer;
+}
+.chances rect:hover {
+  fill: #1f6fe022;
+}
+.recap .moves button {
+  width: 47%;
+  margin-right: 2%;
+  padding: 3px 6px;
+  border-radius: 6px;
+  text-align: left;
+}
+.recap .moves button:hover {
+  background: #efe8d6;
+}
+.recap .moves button[aria-current='true'] {
+  background: #f6e6c2;
+  box-shadow: inset 3px 0 #1f6fe0;
+}
+.recap .moves .mark {
+  float: right;
+  min-width: 19px;
+  height: 19px;
+  margin: 0;
+  font-size: 11px;
+}
+.improve ol {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 15px;
+}
+.improve li + li {
+  margin-top: 8px;
+}
+.improve button {
+  color: #1a57b0;
+  text-decoration: underline;
+}
+.gradecount {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.gradecount th {
+  text-align: left;
+  font-weight: 600;
+}
+.gradecount td,
+.gradecount thead th + th {
+  width: 27%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.gradecount tbody tr {
+  border-top: 1px solid var(--line);
+}
+.gradecount tbody :is(th, td) {
+  padding: 4px 0;
+}
 .promote .btn {
   flex-direction: column;
   gap: 2px;

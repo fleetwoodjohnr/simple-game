@@ -1,7 +1,8 @@
-// The chess coach: good moves with a reason each, and strategy tips, for whoever is to move.
-// The engine decides what is good. The reasons only state what can be checked on the board.
+// The chess coach: good moves with a reason each and strategy tips for whoever is to move, and
+// grades for moves already played. The engine decides what is good. The reasons only state what can
+// be checked on the board.
 import { Chess } from 'chess.js'
-import { suggest } from '../server/engine.js'
+import { suggest, weigh } from '../server/engine.js'
 import { repeats } from '../server/chess.js'
 import { chapters } from './lessons.js'
 
@@ -35,6 +36,7 @@ const passed = (pieces, { square, color }) =>
 const isEndgame = (pieces) =>
   pieces.reduce((n, x) => n + ('pk'.includes(x.type) ? 0 : worth[x.type]), 0) <= 26
 
+// Empty when there is nothing certain to say.
 function reason(chess, m, mate, threat) {
   const after = new Chess(m.after),
     pieces = all(after),
@@ -85,7 +87,7 @@ function reason(chess, m, mate, threat) {
     !pieces.some((x) => x.type === 'p' && x.square[0] === m.to[0])
   )
     notes.push('Puts the rook on an open file.')
-  return notes.slice(0, 2).join(' ') || 'A quiet move that holds up when the computer looks ahead.'
+  return notes.slice(0, 2).join(' ')
 }
 
 // The mate the opponent would play if you passed.
@@ -184,10 +186,175 @@ export function advise(history, limits) {
   for (const { from, to, promotion, score, mate } of ideas)
     if (score > ideas[0].score - 150) {
       const m = legal.find((x) => x.from === from && x.to === to && x.promotion === promotion)
-      add(m, reason(chess, m, mate, threat))
+      add(
+        m,
+        reason(chess, m, mate, threat) || 'A quiet move that holds up when the computer looks ahead.'
+      )
     }
   const tips = ideas[0].mate
     ? ['You can force checkmate. Look for checks that leave the king no way out.']
     : strategy(chess, opening, ply, ideas[0].score, threat)
   return { moves: moves.slice(0, 3), tips }
+}
+
+// From best to worst.
+export const grades = {
+  book: { label: 'Book move', mark: '≡' },
+  best: { label: 'Best move', mark: '★' },
+  excellent: { label: 'Excellent', mark: '!' },
+  good: { label: 'Good', mark: '✓' },
+  inaccuracy: { label: 'Inaccuracy', mark: '?!' },
+  mistake: { label: 'Mistake', mark: '?' },
+  blunder: { label: 'Blunder', mark: '??' }
+}
+export const isError = (grade) => ['inaccuracy', 'mistake', 'blunder'].includes(grade)
+// Winning chances from 0 to 100, on the curve Lichess fitted to games between people.
+const chance = (score) => 100 / (1 + Math.exp(-0.00368208 * score))
+const LOST = -99900
+
+// Grades move number `ply` of a game, counting from 0, by how much it hurt the mover's chances.
+// The wording names no side, as a recap covers both players.
+export function judge(history, ply, limits = { depth: 4, budget: 900 }) {
+  const chess = new Chess()
+  for (const san of history.slice(0, ply)) chess.move(san)
+  const legal = chess.moves({ verbose: true }),
+    find = (moves, x) =>
+      moves.find((m) => m.from === x.from && m.to === x.to && m.promotion === x.promotion),
+    m = legal.find((x) => x.san === history[ply]),
+    threat = mateThreat(chess),
+    explain = (position, move, mate, danger) =>
+      reason(position, move, mate, danger).replace('to your', 'to the'),
+    why = (x) => explain(chess, find(legal, x), x.mate, threat)
+  const { best, played } = weigh(m.before, m, limits)
+  const phase = isEndgame(all(chess)) ? 'endgame' : ply < 20 ? 'opening' : 'middlegame'
+  const praise = why(played),
+    ideal = why(best)
+  chess.move(m.san)
+  // The whole game decides repetition, which the engine cannot see.
+  const drawn = chess.isDraw(),
+    score = drawn ? 0 : played.score,
+    now = chance(score),
+    loss = Math.max(0, chance(best.score) - now)
+  const book = openings.some((o) => history.slice(0, ply + 1).every((san, i) => o.line[i]?.[0] === san))
+  let grade = book
+    ? 'book'
+    : score >= best.score
+      ? 'best'
+      : loss < 2
+        ? 'excellent'
+        : loss < 5
+          ? 'good'
+          : loss < 10
+            ? 'inaccuracy'
+            : loss < 20
+              ? 'mistake'
+              : 'blunder'
+  // Chances barely move in a game that is already decided, but dropping a piece still counts, and so
+  // does missing a mate, unless it was too long to expect anyone to see.
+  if (!book && !isError(grade) && best.score - score >= 300 && !(best.mate > 3)) grade = 'inaccuracy'
+  const out = {
+    ply,
+    color: m.color,
+    san: m.san,
+    grade,
+    loss,
+    // White's chances once the move is made.
+    chance: m.color === 'w' ? now : 100 - now
+  }
+  if (!isError(grade))
+    return {
+      ...out,
+      notes: [
+        legal.length === 1
+          ? 'The only legal move.'
+          : praise || (book ? 'A well-known opening move.' : 'A solid, quiet move.')
+      ]
+    }
+
+  const notes = []
+  let kind = best.mate ? 'missedMate' : worth[find(legal, best).captured] > 1 ? 'missed' : phase
+  if (drawn) notes.push('It ends the game as a draw.')
+  else {
+    const next = new Chess(m.after),
+      [answer] = suggest(m.after, [], limits),
+      reply = find(next.moves({ verbose: true }), answer),
+      cost = explain(next, reply, answer.mate)
+    if (score < LOST) kind = 'mated'
+    // An even trade is no loss.
+    else if (reply.captured && worth[reply.captured] > (worth[m.captured] ?? 0) && !best.mate)
+      kind = 'lost'
+    if (['mated', 'lost'].includes(kind) || /Forks|Promotes/.test(cost))
+      notes.push(('It allows ' + reply.san + '. ' + cost).trim())
+  }
+  const { san, from, to } = find(legal, best)
+  notes.push(('Better: ' + san + '. ' + ideal).trim())
+  return { ...out, kind, better: { san, from, to }, notes }
+}
+
+const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times')
+// What to work on for each kind of error, with the lesson that covers it.
+const advice = {
+  mated: [
+    (n) => 'You allowed a forced checkmate ' + times(n) + '.',
+    'Before you move, look at every check your opponent could give.',
+    'Keep your king safe'
+  ],
+  missedMate: [
+    (n) => 'You missed a forced checkmate ' + times(n) + '.',
+    'When their king is short of squares, try every check first.',
+    'Back-rank mate'
+  ],
+  lost: [
+    (n) => 'You let your pieces or pawns be taken ' + times(n) + '.',
+    'Check what your move leaves undefended and what it puts in reach.',
+    'Before every move'
+  ],
+  missed: [
+    (n) => 'You missed a chance to win material ' + times(n) + '.',
+    'Look at every capture and fork before you choose a quiet move.',
+    'The fork'
+  ],
+  opening: [
+    (n) => 'You lost ground in the opening ' + times(n) + '.',
+    'Take the centre, bring out knights and bishops, then castle.',
+    'Develop your pieces'
+  ],
+  middlegame: [
+    (n) => 'You drifted in the middlegame ' + times(n) + '.',
+    'Ask what your opponent wants, then improve your least active piece.',
+    'Before every move'
+  ],
+  endgame: [
+    (n) => 'You slipped in the endgame ' + times(n) + '.',
+    'Bring your king forward and push your passed pawns.',
+    'Opposition and promotion'
+  ]
+}
+// One player's game: accuracy out of 100, how many of each grade, and up to three things to work on,
+// costliest first. `moves` are results from judge().
+export function summary(moves, color) {
+  const mine = moves.filter((m) => m.color === color),
+    counts = Object.fromEntries(Object.keys(grades).map((g) => [g, 0])),
+    kinds = {}
+  let total = 0
+  for (const m of mine) {
+    counts[m.grade]++
+    // Lichess's curve from lost winning chances to accuracy.
+    total += Math.min(100, 103.1668 * Math.exp(-0.04354 * m.loss) - 3.1669)
+    if (m.kind) (kinds[m.kind] ??= []).push(m)
+  }
+  const cost = (list) => list.reduce((n, m) => n + m.loss, 0)
+  const tips = Object.entries(kinds)
+    .sort(([, a], [, b]) => cost(b) - cost(a))
+    .slice(0, 3)
+    .map(([kind, list]) => {
+      const [what, how, lesson] = advice[kind]
+      return {
+        text: what(list.length) + ' ' + how,
+        lesson,
+        // The worst example.
+        ply: list.reduce((a, b) => (b.loss > a.loss ? b : a)).ply
+      }
+    })
+  return { accuracy: mine.length ? Math.max(0, Math.round(total / mine.length)) : null, counts, tips }
 }

@@ -27,7 +27,8 @@ export const meta = {
       def: 0,
       choices: [
         { v: 0, label: 'Off' },
-        { v: 1, label: 'Moves and strategy' }
+        { v: 1, label: 'Moves and strategy' },
+        { v: 2, label: 'Coach grades my moves' }
       ]
     }
   ]
@@ -92,6 +93,21 @@ export function restore(config, s) {
   })
   return {
     ...table,
+    // With the coach, you may take back your last move and the CPU's reply to it.
+    act(p, a) {
+      if (a?.t !== 'undo') return table.act(p, a)
+      if (
+        config.options?.assist !== 2 ||
+        config.seats[1 - p].kind !== 'cpu' ||
+        table.awaiting()[0] !== p ||
+        s.moves.length < 2
+      )
+        return { err: 'There is no move to take back.' }
+      chess.undo()
+      chess.undo()
+      s.moves.length -= 2
+      return {}
+    },
     pub() {
       const history = chess.history({ verbose: true })
       return {

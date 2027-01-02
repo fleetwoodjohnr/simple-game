@@ -39,6 +39,18 @@ Play a friend on one screen or in two windows, or play the CPU on Very easy, Eas
 
 Set **Assist mode** to **Moves and strategy** when you set up the table to play with a coach. On each of your turns it lists up to three good moves with a reason for each, marks the first on the board, and gives strategy tips: threats to deal with, the opening you are in, and what to aim for next. Select another suggestion to mark that one instead. You still make every move yourself. In a match between two people, both get advice on their own turn.
 
+### Play the coach
+
+Choose **Play the coach** on the library tile, or set **Assist mode** to **Coach grades my moves**. Nothing is suggested up front. After each of your moves the coach grades it as a book move, best move, excellent, good, inaccuracy, mistake or blunder, says what it allows, and names a better one. **Take back** undoes your move and the CPU's reply so you can try again, and **Show hint** lists good moves for the current turn. Between two people, both get grades but moves stand.
+
+### Game recap
+
+![A chess recap with a blunder explained, accuracy for both players and a graph of who was winning](docs/recap.png)
+
+When a chess game ends, choose **Game recap**. It grades every move by both players, usually in a few seconds, and shows accuracy, a graph of who was winning and how many moves earned each grade. **Next mistake** steps through yours, and **Show better** puts the better move on the board. **Where to improve** lists up to three things that cost you most, each with an example from the game and a lesson to take. The recap is available until you start a rematch or return to the library.
+
+Grades and accuracy are estimates from the built-in engine, which looks about four moves ahead, counting both sides. It is good at spotting lost pieces, short tactics and quick checkmates, and it can misjudge a deep sacrifice or a subtle move.
+
 ## Learn chess
 
 ![A knight lesson on the 3D board](docs/learn.png)
@@ -105,7 +117,7 @@ Use Node.js 24 and npm. Run `npm ci` and then `npm start` for Electron. For brow
 
 - `npm test` checks rules, private views, handoffs, reconnection and persistence.
 - `npm run odds` regenerates the two matrices, movement report and CPU visit data. `npm run balance` plays 10,000 seeded Harbor Exchange matches for two to six seats.
-- `server/engine.js` is the chess CPU, and `src/coach.js` turns its best moves into assist mode's advice in a web worker. `npm test` checks its move generator against published node counts and plays every lesson position.
+- `server/engine.js` is the chess CPU, and `src/coach.js` turns its best moves into assist mode's advice, move grades and the recap in web workers. `npm test` checks its move generator against published node counts and plays every lesson position.
 - `server/checkers.js` holds the checkers rules and CPU, and `src/checkersCoach.js` its assist mode. `npm test` checks its moves against published node counts too.
 - `xvfb-run -a npm run test:feed` checks corrupt and valid downloads and installation on quit using a temporary Linux AppImage fixture.
 - `npm run simulate -- 10` runs 10 complete CPU matches per combination of game, seats, options and difficulty profile.

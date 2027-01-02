@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Chess } from 'chess.js'
 import { create, restore, repeats } from '../server/chess.js'
-import { bestMove, perft, position, suggest } from '../server/engine.js'
-import { advise } from '../src/coach.js'
+import { bestMove, perft, position, suggest, weigh } from '../server/engine.js'
+import { advise, judge, summary } from '../src/coach.js'
 import { lessons } from '../src/lessons.js'
 
 const table = (options = {}, kind = 'local') => {
@@ -161,6 +161,113 @@ test('the coach offers up to three distinct legal moves throughout a match', () 
     chess.move(pool[Math.floor(random() * pool.length)])
   }
   assert.deepEqual(advise(['f3', 'e5', 'g4', 'Qh4#']), { moves: [], tips: [] })
+})
+test('the best move and the one played are compared at the same depth', () => {
+  // Moving the king ignores a free queen. With no time at all, one full look is still finished.
+  const fen = '4k3/8/8/3q4/8/8/3R4/4K3 w - - 0 1'
+  for (const budget of [0, 2000]) {
+    const { best, played } = weigh(fen, { from: 'e1', to: 'f1' }, { depth: 3, budget })
+    assert.deepEqual([best.from, best.to], ['d2', 'd5'])
+    assert.equal(best.depth, played.depth)
+    assert.ok(best.score - played.score > 500)
+  }
+  const same = weigh(fen, { from: 'd2', to: 'd5' }, { depth: 3, budget: 2000 })
+  assert.deepEqual(same.best, same.played)
+})
+test('the coach grades a move, says what it allows and names a better one', () => {
+  const quick = { depth: 3, budget: 2000 }
+  const grade = (line) => {
+    const moves = line.split(' ')
+    return judge(moves, moves.length - 1, quick)
+  }
+  assert.equal(grade('e4').grade, 'book')
+  const mated = grade('e4 e5 Bc4 Nc6 Qh5 Nf6')
+  assert.deepEqual([mated.grade, mated.kind, mated.color], ['blunder', 'mated', 'b'])
+  assert.match(mated.notes[0], /^It allows Qxf7#. Checkmate!/)
+  assert.match(mated.notes[1], /^Better: \S+\. Stops the checkmate threat/)
+  assert.ok(mated.chance > 99)
+  const mate = grade('e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#')
+  assert.deepEqual([mate.grade, mate.notes], ['best', ['Checkmate!']])
+  const missed = grade('e4 e5 Bc4 Nc6 Qh5 Nf6 Qxe5+')
+  assert.deepEqual([missed.kind, missed.better.san], ['missedMate', 'Qxf7#'])
+  const hung = grade('e4 e5 Qh5 Nc6 Qxh7')
+  assert.deepEqual([hung.grade, hung.kind], ['blunder', 'lost'])
+  assert.match(hung.notes[0], /^It allows Rxh7. Takes the queen/)
+  // Notes serve both players in a recap, so they never say whose piece it is.
+  assert.match(grade('e4 a6 Nf3 h6 d4 Nc6 Bc4 Nf6 Nc3').notes[0], /^(?!.*your)/)
+  // A repetition throws away a won game, which only the full history shows.
+  const shuffle = 'e4 d5 exd5 Qxd5 Nc3 Qxg2 Bxg2 Nf6 Nf3 Ng8 Ng1 Nf6 Nf3 Ng8 Ng1'
+  const drawn = grade(shuffle)
+  assert.deepEqual([drawn.grade, drawn.notes[0]], ['blunder', 'It ends the game as a draw.'])
+  assert.ok(Math.abs(drawn.chance - 50) < 1e-9)
+})
+test('the recap totals each player and suggests what to work on', () => {
+  const moves = 'e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#'.split(' ')
+  const judged = moves.map((_, i) => judge(moves, i, { depth: 3, budget: 2000 }))
+  const white = summary(judged, 'w'),
+    black = summary(judged, 'b')
+  assert.ok(white.accuracy > 85 && black.accuracy < white.accuracy)
+  assert.equal(
+    Object.values(white.counts).reduce((a, b) => a + b),
+    4
+  )
+  assert.deepEqual([black.counts.blunder, black.counts.book], [1, 1])
+  assert.deepEqual(white.tips, [])
+  assert.match(black.tips[0].text, /^You allowed a forced checkmate once\./)
+  assert.equal(black.tips[0].ply, 5)
+  assert.equal(summary([], 'w').accuracy, null)
+  // Every kind of error has advice, and its lesson exists. Costliest first, three at most.
+  const kinds = ['mated', 'missedMate', 'lost', 'missed', 'opening', 'middlegame', 'endgame']
+  kinds.forEach((kind, i) => {
+    const error = (kind, loss, ply) => ({ color: 'w', grade: 'mistake', kind, loss, ply })
+    const { tips } = summary([error(kind, 12, 2), error(kind, 15, 8), error('lost', 1, 0)], 'w')
+    assert.equal(tips[0].ply, 8)
+    assert.ok(
+      lessons.some((l) => l.title === tips[0].lesson),
+      kind
+    )
+    assert.equal(
+      summary(
+        kinds.map((k, j) => error(k, j === i ? 30 : 10, j)),
+        'w'
+      ).tips.length,
+      3
+    )
+  })
+})
+test('with the coach you can take back a move and the CPU reply, and only then', () => {
+  const undo = (g) => g.act(g.awaiting()[0], { t: 'undo' })
+  const { g, config } = table({ assist: 2 }, 'cpu')
+  assert.match(undo(g).err, /no move/)
+  play(g, 'e2e4', 'd7d5')
+  const before = g.pub()
+  play(g, 'e4d5')
+  // Not while the CPU is thinking.
+  assert.ok(g.act(0, { t: 'undo' }).err && g.act(1, { t: 'undo' }).err)
+  play(g, 'd8d5')
+  const saved = restore(config, JSON.parse(JSON.stringify(g.state)))
+  for (const game of [g, saved]) {
+    assert.deepEqual(undo(game), {})
+    assert.deepEqual(game.pub(), before)
+    play(game, 'e4e5')
+  }
+  // As Black, the CPU's opening move stays.
+  const black = table({ assist: 2, side: 1 }, 'cpu').g
+  play(black, 'e2e4')
+  assert.ok(undo(black).err)
+  play(black, 'e7e5', 'g1f3')
+  assert.deepEqual(undo(black), {})
+  assert.deepEqual(black.pub().history, ['e4'])
+  for (const [options, kind] of [
+    [{ assist: 2 }, 'local'],
+    [{ assist: 1 }, 'cpu'],
+    [{}, 'cpu']
+  ]) {
+    const other = table(options, kind).g
+    play(other, 'e2e4', 'e7e5')
+    assert.ok(undo(other).err)
+    assert.equal(other.pub().history.length, 2)
+  }
 })
 test('every lesson position, line and puzzle solution is legal', () => {
   assert.equal(new Set(lessons.map((l) => l.id)).size, lessons.length)

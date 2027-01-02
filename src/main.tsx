@@ -15,7 +15,8 @@ import {
   BookOpen,
   ArrowUpRight,
   Trophy,
-  GraduationCap
+  GraduationCap,
+  MessageCircle
 } from 'lucide-react'
 import { Art } from './Art'
 import { useTable, sound } from './net'
@@ -40,7 +41,8 @@ const duration = {
   checkers: '10–25 min',
   seabattle: '5–15 min'
 }
-type Popup = { kind: 'player' | 'invite' | 'exit' } | { kind: 'rules' | 'replace'; meta: Meta }
+type Popup =
+  { kind: 'player' | 'invite' | 'exit' } | { kind: 'rules' | 'replace'; meta: Meta; coach?: boolean }
 function App() {
   const { state: s, send, error } = useTable()
   const [name, rename] = useState(() => sessionStorage.getItem('name') || 'Player 1')
@@ -63,6 +65,11 @@ function App() {
       seat: s?.you,
       round: s?.id === 'hearts' ? s.pub.round : undefined
     })
+  // Opens a new table, with the chess coach switched on if asked. Check for a saved game first.
+  function open(id: Meta['id'], coach?: boolean, replace?: boolean) {
+    send({ t: 'open', id, name, replace })
+    if (coach) send({ t: 'option', key: 'assist', value: 2 })
+  }
   const meta = s?.catalog.find((g) => g.id === s.id)
   const help = () => meta && show({ kind: 'rules', meta })
   const home = s?.phase === 'home'
@@ -153,7 +160,7 @@ function App() {
           play={() => {
             learn(false)
             if (s.saves.chess) show({ kind: 'replace', meta: s.catalog.find((g) => g.id === 'chess')! })
-            else send({ t: 'open', id: 'chess', name })
+            else open('chess')
           }}
         />
       )}
@@ -167,8 +174,9 @@ function App() {
           <div className="tiles">
             {s.catalog.map((g) => {
               const save = s.saves[g.id]
-              const play = () =>
-                save ? show({ kind: 'replace', meta: g }) : send({ t: 'open', id: g.id, name })
+              const start = (coach?: boolean) =>
+                save ? show({ kind: 'replace', meta: g, coach }) : open(g.id, coach)
+              const play = () => start()
               return (
                 <article className="tile panel" key={g.id}>
                   <button className="cover" tabIndex={-1} aria-hidden="true" onClick={play}>
@@ -219,10 +227,16 @@ function App() {
                       <RulesButton name={g.name} open={() => show({ kind: 'rules', meta: g })} />
                     </div>
                     {g.id === 'chess' && (
-                      <button className="btn learnlink" onClick={() => learn(true)}>
-                        <GraduationCap size={18} />
-                        Learn chess
-                      </button>
+                      <div className="row learnlink">
+                        <button className="btn" onClick={() => learn(true)}>
+                          <GraduationCap size={18} />
+                          Learn chess
+                        </button>
+                        <button className="btn" onClick={() => start(true)}>
+                          <MessageCircle size={18} />
+                          Play the coach
+                        </button>
+                      </div>
                     )}
                   </div>
                 </article>
@@ -352,7 +366,7 @@ function App() {
           <button
             className="btn primary"
             onClick={() => {
-              send({ t: 'open', id: popup.meta.id, name, replace: true })
+              open(popup.meta.id, popup.coach, true)
               close()
             }}
           >

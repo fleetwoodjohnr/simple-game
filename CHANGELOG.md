@@ -1,3 +1,12 @@
+# Simple Games 0.9.0
+
+Chess now tells you how well you played.
+
+- Play the coach: a new button on the Chess tile. After each move the coach grades it, from Best move to Blunder, says what it allows and names a better one. Take back a mistake and try again, or ask for a hint when you are stuck. Choose the CPU's level as usual.
+- Game recap: when any chess game ends, go through it move by move with a grade and a note for each. It shows accuracy for both players, a graph of who was winning, your mistakes with better moves on the board, and up to three things to work on with a lesson for each. It works on phones too.
+- Grades come from the built-in engine and are estimates. It is good at spotting lost pieces and short tactics, and can misjudge deep sacrifices.
+- Saved games from 0.3.0 or later can be resumed.
+
 # Simple Games 0.8.0
 
 Checkers joins the collection.

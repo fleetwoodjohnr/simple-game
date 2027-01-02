@@ -110,6 +110,14 @@ const rules = {
       'Switch it on when you set up the table. On your turn the coach suggests up to three good moves, says why, and gives strategy tips. Select a suggestion to mark it on the board, then make the move yourself.'
     ],
     [
+      'Play the coach',
+      'The coach grades each move you make, from Best move to Blunder, and says what went wrong and what was better. Against a CPU you can take a move back and try again. Choose Show hint if you are stuck.'
+    ],
+    [
+      'Game recap',
+      'When a game ends, choose Game recap to go through it move by move, see your mistakes and find out what to work on.'
+    ],
+    [
       'Draws',
       'Stalemate, too little material, threefold repetition and fifty moves without a capture or pawn move are draws. On your turn you may also offer a draw or resign.'
     ]

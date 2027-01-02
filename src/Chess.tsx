@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { Flag, Handshake, Lightbulb, RefreshCw, Grid3x3, Box } from 'lucide-react'
+import { ChartLine, Flag, Handshake, Lightbulb, RefreshCw, Grid3x3, Box, Undo2 } from 'lucide-react'
 import { ChessBoard, touch, useFlat, PieceIcon, pieceNames, squares } from './ChessBoard'
 import { Modal } from './Common'
+import { Recap, Verdict, type Judged } from './Recap'
 import type { ChessProps, Match } from './types'
-import type { advise } from './coach.js'
+import { isError, type advise } from './coach.js'
 import './harbor.css'
 
 const points: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, m: 1, d: 1 }
@@ -96,7 +97,11 @@ export function ChessGame({ s, act }: ChessProps) {
   const stop = steps.find((m) => m.from === m.to)
   const forced = steps.length > 0 && steps.every((m) => m.jump)
   const jumpers = [...new Set(steps.map((m) => m.from))].join(' or ')
-  const coached = !!s.options.assist && mine && !g.offer
+  const [reviewing, review] = useState(false)
+  // Assist mode 1 suggests moves every turn. Mode 2 grades each move, and suggests only when asked.
+  const grading = s.options.assist === 2
+  const [asked, ask] = useState('')
+  const coached = (s.options.assist === 1 || asked === g.fen) && mine && !g.offer
   const [advice, setAdvice] = useState<ReturnType<typeof advise>>()
   const [idea, show] = useState(0)
   // The coach thinks for about a second, off the main thread so the board keeps moving.
@@ -111,6 +116,22 @@ export function ChessGame({ s, act }: ChessProps) {
       show(0)
     }
   }, [coached, g.fen])
+  // The latest move made in this window. Its grade stays up while the opponent replies.
+  const latest =
+    [g.history.length - 1, g.history.length - 2].find(
+      (ply) => ply >= 0 && s.seats[ply % 2 ? 1 - g.white : g.white].mine
+    ) ?? -1
+  const [verdict, judge] = useState<Judged>()
+  useEffect(() => {
+    if (!grading || latest < 0) return
+    const worker = new Worker(new URL('./coach.worker.js', import.meta.url), { type: 'module' })
+    worker.onmessage = (e) => judge(e.data)
+    worker.postMessage({ history: g.history.slice(0, latest + 1), grade: latest })
+    return () => {
+      worker.terminate()
+      judge(undefined)
+    }
+  }, [grading, latest, g.history[latest]])
   const material = g.captured.reduce(
     (n, c) => n + (c === c.toLowerCase() ? 1 : -1) * points[c.toLowerCase()],
     0
@@ -166,6 +187,8 @@ export function ChessGame({ s, act }: ChessProps) {
   useEffect(() => {
     list.current?.scrollTo(0, list.current.scrollHeight)
   }, [g.history.length])
+  if (over && reviewing)
+    return <Recap s={s} bottom={bottom} flat={flat} setFlat={setFlat} close={() => review(false)} />
   return (
     <section className="chessgame">
       <div className="chart">
@@ -186,6 +209,12 @@ export function ChessGame({ s, act }: ChessProps) {
         <p className="status" role="status">
           {status}
         </p>
+        {over && !checkers && g.history.length > 0 && (
+          <button className="btn primary" onClick={() => review(true)}>
+            <ChartLine size={18} />
+            Game recap
+          </button>
+        )}
         {mine && g.offer && (
           <div className="row">
             <button className="btn primary" onClick={() => act({ t: 'accept' })}>
@@ -205,8 +234,39 @@ export function ChessGame({ s, act }: ChessProps) {
           </button>
         )}
         {player(bottom)}
-        {!!s.options.assist && !over && (
-          <section className="coach" aria-label="Coach">
+        {grading && !over && (
+          <section className="grading" aria-label="Coach">
+            <div className="verdict" role="status">
+              {verdict ? (
+                <Verdict m={verdict} />
+              ) : (
+                <p>
+                  {latest < 0
+                    ? 'Make a move, and the coach will tell you how good it is.'
+                    : 'Checking ' + g.history[latest] + '…'}
+                </p>
+              )}
+            </div>
+            <div className="row tools">
+              {s.seats.some((seat) => seat.kind === 'cpu') && (
+                <button
+                  className={'btn' + (verdict && isError(verdict.grade) ? ' primary' : '')}
+                  disabled={!mine || g.history.length < 2}
+                  onClick={() => act({ t: 'undo' })}
+                >
+                  <Undo2 size={17} />
+                  Take back
+                </button>
+              )}
+              <button className="btn" disabled={!mine || g.offer || coached} onClick={() => ask(g.fen)}>
+                <Lightbulb size={17} />
+                Show hint
+              </button>
+            </div>
+          </section>
+        )}
+        {(s.options.assist === 1 || coached) && !over && (
+          <section className="coach" aria-label="Suggestions">
             <p role="status">
               <Lightbulb size={17} />
               {advice
