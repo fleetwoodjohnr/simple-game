@@ -37,6 +37,7 @@ const duration = {
   spite: '15–30 min',
   harbor: '30–90 min',
   chess: '10–40 min',
+  checkers: '10–25 min',
   seabattle: '5–15 min'
 }
 type Popup = { kind: 'player' | 'invite' | 'exit' } | { kind: 'rules' | 'replace'; meta: Meta }
@@ -67,7 +68,7 @@ function App() {
   const home = s?.phase === 'home'
   const playing = s?.phase === 'game'
   // Board games stay on screen when they finish, so everyone can see how it ended.
-  const boardGame = s?.id === 'harbor' || s?.id === 'chess' || s?.id === 'seabattle'
+  const boardGame = !!s?.id && s.id !== 'hearts' && s.id !== 'spite'
   const finished = s?.phase === 'over' && s.result
   return (
     <div
@@ -280,7 +281,7 @@ function App() {
             <Hearts s={s} act={turn} />
           ) : s.id === 'spite' ? (
             <Spite s={s} act={turn} />
-          ) : s.id === 'chess' ? (
+          ) : s.id === 'chess' || s.id === 'checkers' ? (
             <ChessGame s={s as ChessProps['s']} act={turn} />
           ) : s.id === 'seabattle' ? (
             <SeaBattle s={s as SeaProps['s']} act={turn} />

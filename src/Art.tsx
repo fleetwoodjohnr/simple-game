@@ -321,26 +321,87 @@ export function Port() {
     </>
   )
 }
+// The near half of a board, running away from the viewer.
+function Ranks() {
+  const x = (f: number, r: number) => 300 + (f - 4) * (52 + r * 14)
+  return [0, 1, 2, 3].flatMap((row) =>
+    Array.from({ length: 8 }, (_, i) => {
+      const y = 172 + row * 48
+      return (
+        <path
+          key={row + '-' + i}
+          d={`M${x(i, row)} ${y}H${x(i + 1, row)}L${x(i + 1, row + 1)} ${y + 48}H${x(i, row + 1)}Z`}
+          fill={(row + i) % 2 ? '#8b5e3c' : '#f3deb0'}
+        />
+      )
+    })
+  )
+}
+function Checker({
+  x,
+  y,
+  size = 1,
+  tall = 1,
+  dark
+}: {
+  x: number
+  y: number
+  size?: number
+  tall?: number
+  dark?: boolean
+}) {
+  const [top, edge, line] = dark ? ['#3a2c30', '#1f161a', '#e9b864'] : ['#fff4d8', '#dcc394', '#4a3428']
+  return (
+    <g transform={`translate(${x} ${y}) scale(${size})`} stroke={line} strokeWidth="4">
+      {Array.from({ length: tall }, (_, i) => (
+        <g key={i} transform={'translate(0 ' + -i * 27 + ')'}>
+          <path d="M-62 -26V0A62 27 0 0 0 62 0V-26Z" fill={edge} />
+          <ellipse cy="-26" rx="62" ry="27" fill={top} />
+          <ellipse cy="-26" rx="43" ry="18" fill="none" strokeWidth="2.5" />
+        </g>
+      ))}
+    </g>
+  )
+}
+function CheckersArt() {
+  return (
+    <>
+      <rect width="600" height="390" fill="#6d2f4b" />
+      <Rays x={300} y={150} />
+      <circle cx="300" cy="150" r="128" fill="#f0a04b" opacity=".9" />
+      <Ranks />
+      <Checker x={430} y={222} size={0.72} dark />
+      <Checker x={318} y={268} size={0.86} />
+      {/* the jump */}
+      <path
+        d="M434 176C410 70 250 62 196 168"
+        fill="none"
+        stroke="#fff0c4"
+        strokeWidth="6"
+        strokeDasharray="3 15"
+        strokeLinecap="round"
+      />
+      <path d="M178 150 192 184 220 160Z" fill="#fff0c4" />
+      <Checker x={172} y={334} size={1.1} tall={2} dark />
+      <path
+        d="M126 272 116 214 146 236 172 194 198 236 228 214 218 272Q172 290 126 272Z"
+        fill="#f2b93c"
+        stroke="#5d3410"
+        strokeWidth="5"
+        strokeLinejoin="round"
+      />
+      <Checker x={470} y={346} size={1.15} />
+      <Sparkles />
+    </>
+  )
+}
 function ChessArt() {
-  const corners = (row: number) => [120 + row * 55, 172 + row * 48]
   return (
     <>
       <rect width="600" height="390" fill="#2c3f5c" />
       <Rays x={300} y={150} />
       <circle cx="300" cy="150" r="128" fill="#e9b864" opacity=".9" />
-      {[0, 1, 2, 3].flatMap((row) =>
-        Array.from({ length: 8 }, (_, i) => {
-          const [, y] = corners(row)
-          const x = (f: number, r: number) => 300 + (f - 4) * (52 + r * 14)
-          return (
-            <path
-              key={row + '-' + i}
-              d={`M${x(i, row)} ${y}H${x(i + 1, row)}L${x(i + 1, row + 1)} ${y + 48}H${x(i, row + 1)}Z`}
-              fill={(row + i) % 2 ? '#8b5e3c' : '#f3deb0'}
-            />
-          )
-        })
-      )}
+      <Ranks />
       {/* king */}
       <g
         transform="translate(232 300)"
@@ -449,6 +510,8 @@ export function Art({ id }: { id: string }) {
           <SpiteArt />
         ) : id === 'chess' ? (
           <ChessArt />
+        ) : id === 'checkers' ? (
+          <CheckersArt />
         ) : id === 'seabattle' ? (
           <SeaBattleArt />
         ) : (

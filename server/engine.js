@@ -237,8 +237,11 @@ function evaluate(p) {
   return score * p.side
 }
 
-const MATE = 100000
+export const MATE = 100000
 const OUT = Symbol('out of time')
+export const tick = (clock) => {
+  if (!(++clock.n & 1023) && Date.now() > clock.end) throw OUT
+}
 const order = (moves, p) =>
   moves.sort(
     (a, b) =>
@@ -247,8 +250,8 @@ const order = (moves, p) =>
       ((a.captured ? 10 * VALUE[Math.abs(a.captured)] - Math.abs(p.board[a.from]) : 0) +
         a.promotion * 100)
   )
-function search(p, depth, alpha, beta, ply, deadline, count) {
-  if (!(++count.n & 1023) && Date.now() > deadline) throw OUT
+function search(p, depth, alpha, beta, ply, clock) {
+  tick(clock)
   // Look one ply further out of check, so a mate on the horizon is not mistaken for a gain.
   const checked = ply < 8 && inCheck(p)
   if (checked) depth = Math.max(depth, 0) + 1
@@ -264,7 +267,7 @@ function search(p, depth, alpha, beta, ply, deadline, count) {
     legal++
     let score
     try {
-      score = -search(p, depth - 1, -beta, -alpha, ply + 1, deadline, count)
+      score = -search(p, depth - 1, -beta, -alpha, ply + 1, clock)
     } finally {
       unmake(p, m)
     }
@@ -287,26 +290,18 @@ const result = (m) => ({
   to: name(m.to),
   ...(m.promotion && { promotion: 'pnbrqk'[m.promotion - 1] })
 })
-// The best `n` moves with their scores, highest first.
-// `avoid` lists moves that would repeat the position, which a side that is ahead should skip.
-function rank(p, moves, { depth, budget }, n, avoid) {
-  order(moves, p)
-  const deadline = Date.now() + budget,
-    count = { n: 0 }
+// The best `n` moves with their scores, highest first, looking deeper until time runs out.
+// `rate(move, depth, floor, clock)` scores a move, or returns floor or less if it cannot beat it.
+export function deepen(moves, { depth, budget }, n, rate) {
+  const clock = { n: 0, end: Infinity },
+    deadline = Date.now() + budget
   let best = []
   for (let d = 1; d <= depth; d++) {
     const top = []
     try {
       for (const m of moves) {
         const floor = top[n - 1]?.score ?? -Infinity
-        make(p, m)
-        let score
-        try {
-          score = -search(p, d - 1, -Infinity, -floor, 1, d === 1 ? Infinity : deadline, count)
-        } finally {
-          unmake(p, m)
-        }
-        if (avoid.includes(name(m.from) + name(m.to)) && score > -100) score = Math.min(score, -20)
+        const score = rate(m, d - 1, floor, clock)
         if (score <= floor) continue
         top.push({ m, score })
         top.sort((a, b) => b.score - a.score)
@@ -317,6 +312,8 @@ function rank(p, moves, { depth, budget }, n, avoid) {
       break
     }
     best = top
+    // Always finish one full look. After that the clock counts.
+    clock.end = deadline
     // Search the previous favourites first next time round.
     const ahead = best.map((x) => x.m)
     moves = [...ahead, ...moves.filter((m) => !ahead.includes(m))]
@@ -324,17 +321,35 @@ function rank(p, moves, { depth, budget }, n, avoid) {
   }
   return best
 }
+// `avoid` lists moves that would repeat the position, which a side that is ahead should skip.
+const rank = (p, moves, limits, n, avoid) =>
+  deepen(order(moves, p), limits, n, (m, depth, floor, clock) => {
+    make(p, m)
+    let score
+    try {
+      score = -search(p, depth, -Infinity, -floor, 1, clock)
+    } finally {
+      unmake(p, m)
+    }
+    return avoid.includes(name(m.from) + name(m.to)) && score > -100 ? Math.min(score, -20) : score
+  })
+// Easier levels sometimes play anything. Otherwise `rank` picks from the moves, shuffled so equal
+// positions do not always produce the same game.
+export function choose(moves, slip, random, rank) {
+  const any = (n) => Math.floor(random() * n)
+  if (random() < slip) return moves[any(moves.length)]
+  for (let i = moves.length - 1; i > 0; i--) {
+    const j = any(i + 1)
+    ;[moves[i], moves[j]] = [moves[j], moves[i]]
+  }
+  return rank(moves)[0].m
+}
 export function bestMove(fen, level = 'standard', random = Math.random, avoid = []) {
   const p = position(fen)
   const moves = legalMoves(p)
   if (!moves.length) return null
-  if (random() < levels[level].slip) return result(moves[Math.floor(random() * moves.length)])
-  // Shuffle so equal positions do not always produce the same game.
-  for (let i = moves.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[moves[i], moves[j]] = [moves[j], moves[i]]
-  }
-  return result(rank(p, moves, levels[level], 1, avoid)[0].m)
+  const limits = levels[level]
+  return result(choose(moves, limits.slip, random, (list) => rank(p, list, limits, 1, avoid)))
 }
 // Up to three good moves for the coach. `mate` counts the moves to a forced checkmate.
 export function suggest(fen, avoid = [], limits = levels.hard) {

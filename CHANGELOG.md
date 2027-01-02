@@ -1,3 +1,13 @@
+# Simple Games 0.8.0
+
+Checkers joins the collection.
+
+- Checkers: American rules on a 3D or flat 2D board. Play the CPU on Very easy, Easy, Standard or Hard, share the screen, or play someone on a phone at http://simple-games.local.
+- Assist mode works as it does in chess: on your turn a coach suggests up to three good moves with reasons, marks them on the board, and gives strategy tips. Players on phones get their own advice.
+- Jumps are required, as in the standard rules. A new house rule makes them optional, with an End turn button for stopping partway through a run of jumps.
+- On the 3D chessboard, the letters and numbers now face you when you play Black.
+- The library shows its six games in two rows. Saved games from 0.3.0 or later can be resumed.
+
 # Simple Games 0.7.0
 
 Sea Battle joins the collection.

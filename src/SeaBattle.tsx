@@ -1,13 +1,10 @@
 import { useState } from 'react'
 import { Box, Crosshair, Grid3x3, RotateCw, Shuffle } from 'lucide-react'
 import { ships as fleet, covers, scatter, squareName, valid } from '../server/seabattle.js'
-import { useFlat } from './ChessBoard'
+import { touch, useFlat } from './ChessBoard'
 import { FlatSea, SeaBoard } from './SeaBoard'
 import type { Afloat, SeaProps, Ship } from './types'
 import './harbor.css'
-
-// Fingers cover small squares, so a first tap aims and a second one fires.
-const touch = window.matchMedia('(pointer: coarse)').matches
 
 // Puts ship `k` where it is wanted, or in the nearest place that is free.
 function settle(ships: Ship[], k: number, { at, down }: Ship) {
@@ -69,6 +66,7 @@ export function SeaBattle({ s, act }: SeaProps) {
       else if (k >= 0) hold(k)
       else arrange(settle(draft, held, reach(held, draft[held], at)))
     } else if (!g.seas[main].shots.some((shot) => shot.at === at)) {
+      // Fingers cover small squares, so a first tap aims and a second one fires.
       if (touch && at !== aimed) aim(at)
       else fire(at)
     }

@@ -135,21 +135,23 @@ test('Harbor guests choose distinct boats and share the roll without seeing deck
   assert.ok(data.state.decks.fund.length >= 15)
   assert.deepEqual(data.state.dice, view.pub.dice)
 })
-test('Only chess offers the Very easy level, and assist mode reaches the table', async (t) => {
+test('Only chess and checkers offer the Very easy level, and assist mode reaches the table', async (t) => {
   const { host } = await setup(t)
   host.send({ t: 'open', id: 'hearts' })
   await host.wait((s) => s.phase === 'lobby')
   host.send({ t: 'level', i: 1, level: 'beginner' })
   await host.wait(() => host.error)
   assert.equal(host.view.seats[1].level, 'standard')
-  host.send({ t: 'close' })
-  host.send({ t: 'open', id: 'chess' })
-  host.send({ t: 'level', i: 1, level: 'beginner' })
-  await host.wait((s) => s.id === 'chess' && s.seats[1].level === 'beginner')
-  host.send({ t: 'option', key: 'assist', value: 1 })
-  host.send({ t: 'start' })
-  const game = await host.wait((s) => s.phase === 'game')
-  assert.equal(game.options.assist, 1)
+  for (const id of ['chess', 'checkers']) {
+    host.send({ t: 'close' })
+    host.send({ t: 'open', id })
+    host.send({ t: 'level', i: 1, level: 'beginner' })
+    await host.wait((s) => s.id === id && s.seats[1].level === 'beginner')
+    host.send({ t: 'option', key: 'assist', value: 1 })
+    host.send({ t: 'start' })
+    const game = await host.wait((s) => s.id === id && s.phase === 'game')
+    assert.equal(game.options.assist, 1)
+  }
 })
 test('Public games on a shared screen never ask players to hide the board', async (t) => {
   const { host } = await setup(t)

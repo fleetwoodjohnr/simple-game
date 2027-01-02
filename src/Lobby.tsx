@@ -148,7 +148,9 @@ export function Lobby({
                   disabled={!s.host}
                   onChange={(e) => send({ t: 'level', i, level: e.target.value })}
                 >
-                  {s.id === 'chess' && <option value="beginner">Very easy</option>}
+                  {(s.id === 'chess' || s.id === 'checkers') && (
+                    <option value="beginner">Very easy</option>
+                  )}
                   <option value="easy">Easy</option>
                   <option value="standard">Standard</option>
                   <option value="hard">Hard</option>

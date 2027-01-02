@@ -1,4 +1,5 @@
-// The chessboard used for matches and lessons: a 3D set, or a flat grid of buttons.
+// The board used for chess, chess lessons and checkers: a 3D set, or a flat grid of buttons.
+// Checkers pieces are m for a checker and d for a king, uppercase for White as in chess.
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { ChessPawn, ChessKnight, ChessBishop, ChessRook, ChessQueen, ChessKing } from 'lucide-react'
@@ -11,21 +12,37 @@ export const pieceNames: Record<string, string> = {
   b: 'bishop',
   r: 'rook',
   q: 'queen',
-  k: 'king'
+  k: 'king',
+  m: 'checker',
+  d: 'king'
 }
 const icons = { p: ChessPawn, n: ChessKnight, b: ChessBishop, r: ChessRook, q: ChessQueen, k: ChessKing }
 export function PieceIcon({ type, white, size }: { type: string; white: boolean; size?: number }) {
+  const look = {
+    'aria-hidden': true,
+    className: 'pieceicon',
+    fill: white ? '#fffaee' : '#2b2220',
+    stroke: white ? '#3f2e22' : '#f1dfb8',
+    strokeWidth: 1.3
+  }
+  if (type === 'm' || type === 'd')
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} {...look}>
+        <circle cx="12" cy="12" r="10" />
+        <circle cx="12" cy="12" r="7.6" strokeWidth="0.7" />
+        {type === 'd' && (
+          <path
+            d="M7.2 15.8 6.4 9l3.3 2.6L12 7.4l2.3 4.2L17.6 9l-.8 6.8Z"
+            fill="#f0b73f"
+            stroke="#7a4d12"
+            strokeWidth="0.8"
+            strokeLinejoin="round"
+          />
+        )}
+      </svg>
+    )
   const Icon = icons[type as keyof typeof icons]
-  return (
-    <Icon
-      aria-hidden
-      size={size}
-      className="pieceicon"
-      fill={white ? '#fffaee' : '#2b2220'}
-      stroke={white ? '#3f2e22' : '#f1dfb8'}
-      strokeWidth={1.3}
-    />
-  )
+  return <Icon size={size} {...look} />
 }
 const FILES = 'abcdefgh'
 
@@ -102,6 +119,18 @@ function Flat({ fen, bottom, selected, targets = [], last, check, hint, pick }: 
   )
 }
 
+// A checker's outline, with a raised rim.
+const disc = (y: number) =>
+  [
+    [0, 0],
+    [0.38, 0],
+    [0.41, 0.03],
+    [0.41, 0.15],
+    [0.38, 0.18],
+    [0.3, 0.18],
+    [0.27, 0.15],
+    [0, 0.15]
+  ].map(([r, h]) => [r, y + h])
 // Turned profiles, as [radius, height].
 const profiles: Record<string, number[][]> = {
   p: [
@@ -178,7 +207,9 @@ const profiles: Record<string, number[][]> = {
     [0.21, 1.25],
     [0.08, 1.31],
     [0, 1.31]
-  ]
+  ],
+  m: disc(0),
+  d: [...disc(0), ...disc(0.2)]
 }
 function piece(code: string) {
   const type = code.toLowerCase(),
@@ -221,6 +252,18 @@ function piece(code: string) {
     add(new THREE.BoxGeometry(0.075, 0.28, 0.075), 0, 1.44)
     add(new THREE.BoxGeometry(0.22, 0.075, 0.075), 0, 1.46)
   }
+  if (type === 'd') {
+    const gold = paint('#ffc53d', 0.45, 0)
+    const band = mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.16, 24), gold)
+    band.position.y = 0.43
+    group.add(band)
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5
+      const point = mesh(new THREE.ConeGeometry(0.085, 0.2, 10), gold)
+      point.position.set(Math.cos(a) * 0.22, 0.58, Math.sin(a) * 0.22)
+      group.add(point)
+    }
+  }
   if (type === 'n') {
     const head = new THREE.Shape(
       [
@@ -255,7 +298,13 @@ function piece(code: string) {
 }
 const at = (sq: string, y = 0) => new THREE.Vector3(FILES.indexOf(sq[0]) - 3.5, y, 4.5 - +sq[1])
 
-type Scene = { stage: Stage; pieces: THREE.Group; marks: THREE.Group; fen?: string }
+type Scene = {
+  stage: Stage
+  pieces: THREE.Group
+  marks: THREE.Group
+  labels: THREE.Mesh[]
+  fen?: string
+}
 function Solid(props: BoardProps & { fail: () => void }) {
   const { fen, bottom, selected, targets, last, check, hint } = props
   const host = useRef<HTMLDivElement>(null)
@@ -276,46 +325,62 @@ function Solid(props: BoardProps & { fail: () => void }) {
         tile.castShadow = false
         stage.scene.add(tile)
       }
-    const labels = mesh(
-      new THREE.PlaneGeometry(9.2, 9.2),
-      new THREE.MeshBasicMaterial({
-        transparent: true,
-        map: canvasTexture(1024, 1024, (c) => {
-          const unit = 1024 / 9.2
-          c.fillStyle = '#f2dcae'
-          c.font = '700 34px DM, sans-serif'
-          c.textAlign = 'center'
-          c.textBaseline = 'middle'
-          for (let i = 0; i < 8; i++) {
-            const mid = (1.1 + i) * unit
-            for (const edge of [0.3 * unit, 8.9 * unit]) {
-              c.fillText(FILES[i], mid, edge)
-              c.fillText(String(8 - i), edge, mid)
+    // The border text, one sheet to read from each side.
+    const labels = [0, Math.PI].map((turn) => {
+      const sheet = mesh(
+        new THREE.PlaneGeometry(9.2, 9.2),
+        new THREE.MeshBasicMaterial({
+          transparent: true,
+          map: canvasTexture(1024, 1024, (c) => {
+            const unit = 1024 / 9.2
+            c.fillStyle = '#f2dcae'
+            c.font = '700 34px DM, sans-serif'
+            c.textAlign = 'center'
+            c.textBaseline = 'middle'
+            const print = (text: string, x: number, y: number) => {
+              c.save()
+              c.translate(x, y)
+              c.rotate(turn)
+              c.fillText(text, 0, 0)
+              c.restore()
             }
-          }
+            for (let i = 0; i < 8; i++) {
+              const mid = (1.1 + i) * unit
+              for (const edge of [0.3 * unit, 8.9 * unit]) {
+                print(FILES[i], mid, edge)
+                print(String(8 - i), edge, mid)
+              }
+            }
+          })
         })
-      })
-    )
-    labels.castShadow = false
-    labels.rotation.x = -Math.PI / 2
-    labels.position.y = -0.06
+      )
+      sheet.castShadow = false
+      sheet.rotation.x = -Math.PI / 2
+      sheet.position.y = -0.06
+      return sheet
+    })
     // The tiles cover the middle of the label sheet, leaving only the border text.
     const pieces = new THREE.Group(),
       marks = new THREE.Group()
-    stage.scene.add(labels, pieces, marks)
+    stage.scene.add(...labels, pieces, marks)
     stage.onPick((p) => {
       const file = Math.floor(p.x + 4),
         rank = Math.floor(5 - p.z)
       if (file >= 0 && file < 8 && rank >= 1 && rank <= 8) latest.current.pick(FILES[file] + rank)
     })
-    scene.current = { stage, pieces, marks }
+    scene.current = { stage, pieces, marks, labels }
     return () => {
       scene.current = null
       stage.dispose()
     }
   }, [])
 
-  useEffect(() => scene.current?.stage.view('tilted', bottom === 'b'), [bottom])
+  useEffect(() => {
+    const view = scene.current
+    if (!view) return
+    view.labels.forEach((sheet, i) => (sheet.visible = (i === 1) === (bottom === 'b')))
+    view.stage.view('tilted', bottom === 'b')
+  }, [bottom])
 
   useEffect(() => {
     const view = scene.current
@@ -323,12 +388,14 @@ function Solid(props: BoardProps & { fail: () => void }) {
     const { stage, pieces } = view
     stage.settle()
     clear(pieces)
-    const moving = view.fen !== undefined ? last : null
+    const moving = view.fen !== undefined ? last : null,
+      before = squares(view.fen ?? '')
     for (const [sq, code] of Object.entries(squares(fen))) {
       const figure = piece(code)
       figure.position.copy(at(sq))
       pieces.add(figure)
-      if (moving?.to === sq) {
+      // Ending a run of jumps early changes the turn but moves nothing.
+      if (moving?.to === sq && before[sq] !== code) {
         const from = at(moving.from),
           to = at(sq)
         figure.position.copy(from)
@@ -380,11 +447,12 @@ function Solid(props: BoardProps & { fail: () => void }) {
       ref={host}
       className="stage"
       role="img"
-      aria-label="Chessboard in 3D. Switch to 2D for keyboard play."
+      aria-label="Board in 3D. Switch to 2D for keyboard play."
     />
   )
 }
 
+export const touch = window.matchMedia('(pointer: coarse)').matches
 export function useFlat(key = 'flatchess', start = false) {
   const [flat, set] = useState(() => (localStorage.getItem(key) ?? (start ? 'yes' : 'no')) === 'yes')
   return [

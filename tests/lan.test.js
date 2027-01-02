@@ -176,6 +176,47 @@ test('A phone plays Sea Battle and is never sent the other fleet', async (t) => 
     assert.deepEqual(Object.keys(view.priv), ['fleet'])
   }
 })
+test('A phone plays checkers, including a double jump, and cannot move for the host', async (t) => {
+  const { host, on } = await setup(t, unprotected())
+  const phone = await connect(t, await on(), HOST)
+  const play = (c, a) => c.send({ t: 'act', a, seat: c.view.you, revision: c.view.revision })
+  const refuse = async (a) => {
+    phone.error = ''
+    play(phone, a)
+    await phone.wait(() => phone.error)
+  }
+  host.send({ t: 'open', id: 'checkers' })
+  host.send({ t: 'option', key: 'assist', value: 1 })
+  await phone.wait((s) => s.phase === 'lobby')
+  phone.send({ t: 'join', name: 'Phone' })
+  await phone.wait((s) => s.seats.some((p) => p.mine))
+  host.send({ t: 'start' })
+  await phone.wait((s) => s.phase === 'game')
+  await host.wait((s) => s.phase === 'game')
+  // The phone works out its own advice, so it needs the option and the moves so far.
+  assert.deepEqual([phone.view.options.assist, phone.view.pub.steps], [1, []])
+  await refuse({ t: 'move', from: 'a3', to: 'b4' })
+  for (const [n, line] of 'b6a5 a3b4 c7b6 b4c5 b6d4 c3e5 e5c7'.split(' ').entries()) {
+    const mover = [host, phone, host, phone, host, phone, phone][n]
+    await mover.wait((s) => s.pub.steps.length === n && s.awaiting[0] === s.you)
+    if (n === 1)
+      for (const a of [
+        { t: 'move' },
+        { t: 'move', from: 5, to: {} },
+        { t: 'move', from: 'a3', to: 'a4' },
+        { t: 'move', from: 'a3', to: 'a3' },
+        { t: 'move', from: 'd6', to: 'c5' },
+        { t: 'accept' },
+        { t: '__proto__' }
+      ])
+        await refuse(a)
+    play(mover, { t: 'move', from: line.slice(0, 2), to: line.slice(2) })
+  }
+  const { pub } = await host.wait((s) => s.pub.steps.length === 7)
+  assert.equal(pub.history.at(-1), 'c3xe5xc7')
+  assert.deepEqual(pub.captured, ['M', 'm', 'm'])
+  assert.deepEqual(host.view.awaiting, [0])
+})
 test('The firewall is asked once, hides the port, and the choice survives a restart', async (t) => {
   const network = fake()
   const { host, dir } = await setup(t, network)

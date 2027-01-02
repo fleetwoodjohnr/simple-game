@@ -1,23 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Chess, type Square } from 'chess.js'
+import { Chess } from 'chess.js'
 import { Flag, Handshake, Lightbulb, RefreshCw, Grid3x3, Box } from 'lucide-react'
-import { ChessBoard, useFlat, PieceIcon, pieceNames, squares } from './ChessBoard'
+import { ChessBoard, touch, useFlat, PieceIcon, pieceNames, squares } from './ChessBoard'
 import { Modal } from './Common'
-import type { ChessProps } from './types'
+import type { ChessProps, Match } from './types'
 import type { advise } from './coach.js'
 import './harbor.css'
 
-const points: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 }
+const points: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, m: 1, d: 1 }
+type Move = { from: string; to: string; promotion?: string }
 
 // Selecting a piece and then a highlighted square, asking first what a pawn should become.
+// Checkers brings its own legal moves, and the square of a piece that must keep jumping.
 export function useMoves(
   fen: string,
   enabled: boolean,
-  play: (move: { from: string; to: string; promotion?: string }) => void
+  play: (move: Move) => void,
+  given?: Match['moves'],
+  start?: string
 ) {
   const [selected, select] = useState<string>()
-  const [promoting, promote] = useState<{ from: string; to: string }>()
-  const moves = useMemo(() => {
+  const [promoting, promote] = useState<Move>()
+  const moves: Move[] = useMemo(() => {
+    if (given) return given.filter((m) => m.from !== m.to)
     try {
       return new Chess(fen, { skipValidation: true }).moves({ verbose: true })
     } catch {
@@ -25,19 +30,19 @@ export function useMoves(
     }
   }, [fen])
   useEffect(() => {
-    select(undefined)
+    select(start)
     promote(undefined)
   }, [fen])
-  const targets = enabled ? moves.filter((m) => m.from === selected).map((m) => m.to as string) : []
+  const targets = enabled ? moves.filter((m) => m.from === selected).map((m) => m.to) : []
   function pick(square: string) {
     if (!enabled) return
     if (selected && targets.includes(square)) {
       const move = { from: selected, to: square }
       if (moves.some((m) => m.from === selected && m.to === square && m.promotion)) promote(move)
       else play(move)
-      return select(undefined)
+      return select(start)
     }
-    select(square !== selected && moves.some((m) => m.from === (square as Square)) ? square : undefined)
+    select(square !== selected && moves.some((m) => m.from === square) ? square : start)
   }
   const chooser = promoting && (
     <Modal title="Promote your pawn" close={() => promote(undefined)}>
@@ -63,11 +68,13 @@ export function useMoves(
   return { selected: enabled ? selected : undefined, targets, pick, chooser }
 }
 
+// The table for chess and checkers.
 export function ChessGame({ s, act }: ChessProps) {
   const g = s.pub
+  const checkers = s.id === 'checkers'
   const over = !!g.ending
   const mine = !over && s.awaiting[0] === s.you
-  const [flat, setFlat] = useFlat()
+  const [flat, setFlat] = useFlat(checkers ? 'flatcheckers' : 'flatchess', checkers && touch)
   const [flipped, flip] = useState(false)
   const [resigning, resign] = useState(false)
   // Face your own pieces. Two people at one screen get the board turned to whoever moves.
@@ -77,9 +84,18 @@ export function ChessGame({ s, act }: ChessProps) {
   if (locals.length === 1) facing.current = locals[0] === g.white ? 'w' : 'b'
   else if (!over) facing.current = turnColor
   const bottom = flipped ? (facing.current === 'w' ? 'b' : 'w') : facing.current
-  const { selected, targets, pick, chooser } = useMoves(g.fen, mine && !g.offer, (move) =>
-    act({ t: 'move', ...move })
+  const { selected, targets, pick, chooser } = useMoves(
+    g.fen,
+    mine && !g.offer,
+    (move) => act({ t: 'move', ...move }),
+    g.moves,
+    g.chain ?? undefined
   )
+  const steps = mine && !g.offer ? (g.moves ?? []) : []
+  // A step to the same square ends a run of optional jumps.
+  const stop = steps.find((m) => m.from === m.to)
+  const forced = steps.length > 0 && steps.every((m) => m.jump)
+  const jumpers = [...new Set(steps.map((m) => m.from))].join(' or ')
   const coached = !!s.options.assist && mine && !g.offer
   const [advice, setAdvice] = useState<ReturnType<typeof advise>>()
   const [idea, show] = useState(0)
@@ -88,13 +104,13 @@ export function ChessGame({ s, act }: ChessProps) {
     if (!coached) return
     const worker = new Worker(new URL('./coach.worker.js', import.meta.url), { type: 'module' })
     worker.onmessage = (e) => setAdvice(e.data)
-    worker.postMessage(g.history)
+    worker.postMessage({ history: g.history, steps: g.steps, free: !!s.options.free })
     return () => {
       worker.terminate()
       setAdvice(undefined)
       show(0)
     }
-  }, [coached, g.history.length])
+  }, [coached, g.fen])
   const material = g.captured.reduce(
     (n, c) => n + (c === c.toLowerCase() ? 1 : -1) * points[c.toLowerCase()],
     0
@@ -134,7 +150,15 @@ export function ChessGame({ s, act }: ChessProps) {
         ? 'Your opponent offers a draw'
         : 'Waiting for an answer to the draw offer…'
       : (g.check ? 'Check! ' : '') +
-        (mine ? (locals.length > 1 ? mover + ' to move' : 'Your move') : mover + ' is thinking…')
+        (!mine
+          ? mover + ' is thinking…'
+          : stop
+            ? 'Jump again or end your turn'
+            : forced
+              ? (locals.length > 1 ? mover : 'You') + ' must jump from ' + jumpers
+              : locals.length > 1
+                ? mover + ' to move'
+                : 'Your move')
   const rows = Array.from({ length: Math.ceil(g.history.length / 2) }, (_, i) =>
     g.history.slice(i * 2, i * 2 + 2)
   )
@@ -172,6 +196,14 @@ export function ChessGame({ s, act }: ChessProps) {
             </button>
           </div>
         )}
+        {stop && (
+          <button
+            className="btn primary"
+            onClick={() => act({ t: 'move', from: stop.from, to: stop.to })}
+          >
+            End turn
+          </button>
+        )}
         {player(bottom)}
         {!!s.options.assist && !over && (
           <section className="coach" aria-label="Coach">
@@ -186,9 +218,11 @@ export function ChessGame({ s, act }: ChessProps) {
             {advice?.moves.map((m, i) => (
               <button key={m.san} aria-pressed={i === idea} onClick={() => show(i)}>
                 <b>{m.san}</b>
-                <small>
-                  {m.from} to {m.to}
-                </small>
+                {!checkers && (
+                  <small>
+                    {m.from} to {m.to}
+                  </small>
+                )}
                 <span>{m.why}</span>
               </button>
             ))}
@@ -202,10 +236,10 @@ export function ChessGame({ s, act }: ChessProps) {
           </section>
         )}
         <ol className="moves" ref={list} aria-label="Moves">
-          {rows.map(([white, black], i) => (
+          {rows.map(([first, second], i) => (
             <li key={i}>
-              <span>{white}</span>
-              <span>{black}</span>
+              <span>{first}</span>
+              <span>{second}</span>
             </li>
           ))}
         </ol>

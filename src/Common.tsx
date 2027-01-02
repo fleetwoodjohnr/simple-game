@@ -114,6 +114,32 @@ const rules = {
       'Stalemate, too little material, threefold repetition and fifty moves without a capture or pawn move are draws. On your turn you may also offer a draw or resign.'
     ]
   ],
+  checkers: [
+    [
+      'Take every piece',
+      'Black moves first. Checkers move one square diagonally forward. Take all your opponent’s pieces, or leave them without a move, to win.'
+    ],
+    [
+      'Jumping',
+      'Jump over an enemy piece next to you when the square behind it is empty. If the same piece can jump again, keep going. If you can jump, you must. When several jumps are possible, choose any.'
+    ],
+    [
+      'Kings',
+      'A checker that reaches the far row becomes a king and its turn ends. Kings move and jump forward and backward, one square at a time.'
+    ],
+    [
+      'Assist mode',
+      'Switch it on when you set up the table. On your turn the coach suggests up to three good moves, says why, and gives strategy tips. Select a suggestion to mark it on the board, then make the move yourself.'
+    ],
+    [
+      'House rule',
+      'The host can make jumps optional. You may then ignore a jump, or choose End turn partway through a run of jumps.'
+    ],
+    [
+      'Draws',
+      'The same position three times, or forty moves each with no jump and no checker moved, is a draw. On your turn you may also offer a draw or resign.'
+    ]
+  ],
   seabattle: [
     [
       'Hide your fleet',

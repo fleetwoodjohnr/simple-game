@@ -4,7 +4,7 @@ An offline desktop collection for Linux, Windows and macOS. Play against CPUs, s
 
 [Download Simple Games](https://github.com/fleetwoodjohnr/simple-game/releases/latest)
 
-![Simple Games library with five illustrated games](docs/library.png)
+![Simple Games library with six illustrated games](docs/library.png)
 
 | Game | Seats | Goal |
 |---|---|---|
@@ -12,6 +12,7 @@ An offline desktop collection for Linux, Windows and macOS. Play against CPUs, s
 | Spite & Malice | 2–6 | Clear a payoff pile of 10, 15 or 20 cards. Kings and jokers are wild. |
 | Harbor Exchange | 2–6 | Buy, auction, trade and build on a waterfront property board. Be the last solvent captain. |
 | Chess | 2 | Checkmate the other king. Play a person or the CPU, or take the lessons. |
+| Checkers | 2 | Jump and take every enemy piece, or leave them without a move. Play a person or the CPU. |
 | Sea Battle | 2 | Hide your fleet, then find and sink the other one first. |
 
 Select the book next to a game for its rules. The times on the library tiles are estimates.
@@ -44,6 +45,16 @@ Set **Assist mode** to **Moves and strategy** when you set up the table to play 
 
 Choose **Learn chess** on the library tile. Lessons cover the board, each piece, special rules, strategy, six openings, tactics puzzles and basic endgames. Your progress is kept on this computer.
 
+## Checkers
+
+![Checkers on a 3D board with kings on both sides and assist mode on](docs/checkers.png)
+
+American checkers on an eight-by-eight board. Black moves first. Checkers move one square diagonally forward and jump over an enemy piece to take it. A checker that reaches the far row becomes a king, which also moves backward. Take every piece, or leave your opponent without a move, to win. The same position three times, or forty moves each with no jump and no checker moved, is a draw.
+
+If you can jump, you must, and the same piece keeps jumping while it can. Select each jump in turn. To play more casually, switch on the house rule **Jumps are optional** when you set up the table. You may then ignore a jump, or choose **End turn** partway through a run of jumps.
+
+The CPU plays on Very easy, Easy, Standard or Hard, and **Assist mode** works as it does in chess, with advice worked out on each player's own device. Computers start with the 3D board and phones with the flat one.
+
 ## Sea Battle
 
 ![Sea Battle on its 3D board with hits, misses and two sunk ships](docs/seabattle.png)
@@ -66,7 +77,7 @@ Playing works offline. Update checks need internet access. Browser guests have n
 
 ## Playing together
 
-1. Choose **Play**. The lobby fills the minimum seats with Standard CPUs. Pick Easy, Standard or Hard separately for each opponent. Chess adds Very easy.
+1. Choose **Play**. The lobby fills the minimum seats with Standard CPUs. Pick Easy, Standard or Hard separately for each opponent. Chess and checkers add Very easy.
 2. For one screen, change a CPU to **Local** or choose **Add player**. Name the players. In the card games and Sea Battle, each person reveals their hand or fleet after a handoff.
 3. For phones, expand **Invite players** and turn on **Let phones join**. On a phone using the same Wi-Fi, open **http://simple-games.local**. For another window on this computer, choose **Open player window**. Set the guest name in the upper right and choose **Join table**. Guests replace a CPU first. Add more CPUs if desired.
 4. Choose **Start game**. Everyone can see the table. Only the controlling window receives a private hand or fleet. Keep other windows out of sight on a shared display.
@@ -95,6 +106,7 @@ Use Node.js 24 and npm. Run `npm ci` and then `npm start` for Electron. For brow
 - `npm test` checks rules, private views, handoffs, reconnection and persistence.
 - `npm run odds` regenerates the two matrices, movement report and CPU visit data. `npm run balance` plays 10,000 seeded Harbor Exchange matches for two to six seats.
 - `server/engine.js` is the chess CPU, and `src/coach.js` turns its best moves into assist mode's advice in a web worker. `npm test` checks its move generator against published node counts and plays every lesson position.
+- `server/checkers.js` holds the checkers rules and CPU, and `src/checkersCoach.js` its assist mode. `npm test` checks its moves against published node counts too.
 - `xvfb-run -a npm run test:feed` checks corrupt and valid downloads and installation on quit using a temporary Linux AppImage fixture.
 - `npm run simulate -- 10` runs 10 complete CPU matches per combination of game, seats, options and difficulty profile.
 - `npm run build`, `npx playwright install chromium --only-shell` and `npm run e2e` exercise the browser interface.

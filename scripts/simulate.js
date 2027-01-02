@@ -12,8 +12,8 @@ for (const mod of modules) {
     longest = 0
   for (let n = minPlayers; n <= maxPlayers; n++)
     for (const picked of variants)
-      // Chess CPUs think for up to a second a move, so whole matches use the quick level only.
-      for (const level of id === 'chess' ? ['easy'] : [...levels, 'mixed'])
+      // Chess and checkers CPUs think for up to a second a move, so whole matches use the quick level.
+      for (const level of id === 'chess' || id === 'checkers' ? ['easy'] : [...levels, 'mixed'])
         for (let run = 0; run < Number(process.argv[2] || 5); run++) {
           const config = {
             seats: Array.from({ length: n }, (_, i) => ({ name: 'Bot ' + i, bot: true })),

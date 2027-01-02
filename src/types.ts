@@ -1,4 +1,4 @@
-export type Id = 'hearts' | 'spite' | 'harbor' | 'chess' | 'seabattle'
+export type Id = 'hearts' | 'spite' | 'harbor' | 'chess' | 'checkers' | 'seabattle'
 export type Meta = {
   id: Id
   name: string
@@ -121,6 +121,7 @@ export type Voyage = {
   winPot?: { id: number; seat: number; amount: number }
 }
 export type PortProps = { s: Session & { id: 'harbor'; pub: Voyage; priv?: Estate }; act: Send }
+// Chess and checkers. Checkers adds the last three: see server/checkers.js.
 export type Match = {
   fen: string
   white: number
@@ -131,8 +132,14 @@ export type Match = {
   last: { from: string; to: string } | null
   captured: string[]
   ending: { winner: number | null; reason: string } | null
+  steps?: [string, string][]
+  chain?: string | null
+  moves?: { from: string; to: string; jump: boolean }[]
 }
-export type ChessProps = { s: Session & { id: 'chess'; pub: Match; priv?: object }; act: Send }
+export type ChessProps = {
+  s: Session & { id: 'chess' | 'checkers'; pub: Match; priv?: object }
+  act: Send
+}
 // `k` is the ship's place in the list in server/seabattle.js.
 export type Ship = { at: number; down: boolean }
 export type Afloat = Ship & { k: number; sunk: boolean }
